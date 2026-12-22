@@ -1,0 +1,112 @@
+[
+  {
+    "id": "velox-saver",
+    "name": "Velox saver",
+    "license": "I",
+    "budget": null,
+    "parts": {
+      "core": "az-70-ultralight",
+      "head": "pathlight",
+      "mountpoints": "featherlink-arms",
+      "mobility": "light-reverse-joint-legs"
+    },
+    "coreRole": null,
+    "weapons": [
+      "cadence-smg",
+      "cadence-smg"
+    ],
+    "note": "Cheap, quick, and nearly a third of the budget goes toward License II."
+  },
+  {
+    "id": "velox-duelist",
+    "name": "Velox duelist",
+    "license": "I",
+    "budget": null,
+    "parts": {
+      "core": "az-70-ultralight",
+      "head": "pathlight",
+      "mountpoints": "mantle-arm",
+      "mobility": "light-reverse-joint-legs"
+    },
+    "coreRole": null,
+    "weapons": [
+      "pocket-edge",
+      null
+    ],
+    "note": "Overboost in, then hit with the Unfolding Blade for 8."
+  },
+  {
+    "id": "testudo-wall",
+    "name": "Testudo wall",
+    "license": "I",
+    "budget": null,
+    "parts": {
+      "core": "palisade",
+      "head": "visor",
+      "mountpoints": "rampart-arms",
+      "mobility": "bulwark-legs"
+    },
+    "coreRole": null,
+    "weapons": [
+      "longarm-field-cannon",
+      "scutum"
+    ],
+    "note": "A near-full spend with no Threat at all."
+  },
+  {
+    "id": "gladius-missile-boat",
+    "name": "Gladius missile boat",
+    "license": "I",
+    "budget": null,
+    "parts": {
+      "core": "volley",
+      "head": "longwatch",
+      "mountpoints": "quiver-shoulders",
+      "mobility": "skirmish-legs"
+    },
+    "coreRole": null,
+    "weapons": [
+      "harrier-homing-launcher",
+      "r-4-service-rifle",
+      "sparrow-micro-missiles"
+    ],
+    "note": "Spends every credit."
+  },
+  {
+    "id": "corvus-controller",
+    "name": "Corvus controller",
+    "license": "I",
+    "budget": null,
+    "parts": {
+      "core": "chorus",
+      "head": "whisper",
+      "mountpoints": "lattice-arms",
+      "mobility": "drift-skirt"
+    },
+    "coreRole": null,
+    "weapons": [
+      "lumen-beam-rifle",
+      "hush-needler",
+      "sparrow-micro-missiles"
+    ],
+    "note": "Slows enemies and protects allies."
+  },
+  {
+    "id": "mixed-gun-platform",
+    "name": "Mixed gun platform",
+    "license": "I",
+    "budget": null,
+    "parts": {
+      "core": "foundry-10",
+      "head": "lamp",
+      "mountpoints": "breaker-arms",
+      "mobility": "infantry-legs"
+    },
+    "coreRole": null,
+    "weapons": [
+      "solstice-repeating-cannon",
+      "pocket-edge"
+    ],
+    "note": "Gives up Role bonuses for the best gun it can afford."
+  }
+]

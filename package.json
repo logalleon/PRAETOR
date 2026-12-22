@@ -1,0 +1,11 @@
+{
+  "name": "praetor",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node sandbox/server.js",
+    "report": "node sandbox/report.js",
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,998 @@
+{
+  "rules": {
+    "startingBudget": 20000,
+    "overboostCap": 4,
+    "coreCountsAs": 2,
+    "threatCapScope": "mech",
+    "licenses": [
+      {
+        "name": "I",
+        "price": 0,
+        "threatCap": 6,
+        "missionPay": 4000
+      },
+      {
+        "name": "II",
+        "price": 12000,
+        "threatCap": 12,
+        "missionPay": 6000
+      },
+      {
+        "name": "III",
+        "price": 21000,
+        "threatCap": 20,
+        "missionPay": 9000
+      },
+      {
+        "name": "IV",
+        "price": 36000,
+        "threatCap": 30,
+        "missionPay": 12000
+      },
+      {
+        "name": "V",
+        "price": 60000,
+        "threatCap": null,
+        "missionPay": 15000
+      }
+    ],
+    "pricing": {
+      "core": 500,
+      "perCapacity": 500,
+      "head": 1500,
+      "mountpoints": 2500,
+      "mobility": 2500,
+      "roleTag": 500,
+      "weapon": {
+        "Light": 1000,
+        "Medium": 1500,
+        "Heavy": 2500
+      },
+      "threat": {
+        "0": 0,
+        "2": 2000,
+        "3": 3500,
+        "5": 7000,
+        "6": 9000
+      }
+    }
+  },
+  "parts": [
+    {
+      "id": "az-70-ultralight",
+      "name": "AZ-70 Ultralight",
+      "part": "core",
+      "manufacturer": "Shinamo",
+      "role": "Velox",
+      "capacity": 6,
+      "durability": 4,
+      "armor": 0,
+      "heatRes": 0,
+      "explosiveRes": 0,
+      "overboostMax": 4,
+      "threat": 0,
+      "price": 4000,
+      "traits": [],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Light systems specialization",
+          "text": "Choose one Light weapon on your Praetor. Its base damage goes up by 1.",
+          "effects": [
+            {
+              "stat": "damage",
+              "add": 1,
+              "sizes": [
+                "Light"
+              ]
+            }
+          ]
+        },
+        {
+          "count": 4,
+          "name": "Synchronized micro-thruster cooling",
+          "text": "Your base evasion goes up by 10%.",
+          "effects": [
+            {
+              "stat": "evasion",
+              "add": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "palisade",
+      "name": "Palisade",
+      "part": "core",
+      "manufacturer": "Cortez United",
+      "role": "Testudo",
+      "capacity": 12,
+      "durability": 10,
+      "armor": 1,
+      "heatRes": 0,
+      "explosiveRes": 1,
+      "overboostMax": 2,
+      "threat": 0,
+      "price": 7000,
+      "traits": [],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Interpose",
+          "text": "Once per round, when an ally within 2 hexes is hit, you may take that hit instead."
+        },
+        {
+          "count": 4,
+          "name": "Layered plate",
+          "text": "Every hit against you deals 1 less damage, after Armor and resistances."
+        }
+      ]
+    },
+    {
+      "id": "volley",
+      "name": "Volley",
+      "part": "core",
+      "manufacturer": "Hylex (HAS)",
+      "role": "Gladius",
+      "capacity": 10,
+      "durability": 5,
+      "armor": 0,
+      "heatRes": 0,
+      "explosiveRes": 0,
+      "overboostMax": 3,
+      "threat": 0,
+      "price": 6000,
+      "traits": [],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Fire-control priority",
+          "text": "Choose one Medium or Heavy weapon on your Praetor. Its base damage goes up by 1.",
+          "effects": [
+            {
+              "stat": "damage",
+              "add": 1,
+              "sizes": [
+                "Medium",
+                "Heavy"
+              ]
+            }
+          ]
+        },
+        {
+          "count": 4,
+          "name": "Full release",
+          "text": "Once every 3 turns, one of your attacks deals 4 extra damage."
+        }
+      ]
+    },
+    {
+      "id": "chorus",
+      "name": "Chorus",
+      "part": "core",
+      "manufacturer": "Mesmer",
+      "role": "Corvus",
+      "capacity": 8,
+      "durability": 6,
+      "armor": 0,
+      "heatRes": 1,
+      "explosiveRes": 0,
+      "overboostMax": 3,
+      "threat": 0,
+      "price": 5000,
+      "traits": [],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Shared telemetry",
+          "text": "Once per turn, give an ally within 3 hexes +10% evasion until your next turn."
+        },
+        {
+          "count": 4,
+          "name": "Full choir",
+          "text": "Shared telemetry reaches 5 hexes and affects two allies."
+        }
+      ]
+    },
+    {
+      "id": "foundry-10",
+      "name": "Foundry 10",
+      "part": "core",
+      "manufacturer": "Renauld-Montaro",
+      "role": null,
+      "capacity": 10,
+      "durability": 7,
+      "armor": 1,
+      "heatRes": 0,
+      "explosiveRes": 0,
+      "overboostMax": 3,
+      "threat": 0,
+      "price": 5500,
+      "traits": [],
+      "bonuses": []
+    },
+    {
+      "id": "aurora",
+      "name": "Aurora",
+      "part": "core",
+      "manufacturer": "Borean Group",
+      "role": "Corvus",
+      "capacity": 10,
+      "durability": 6,
+      "armor": 0,
+      "heatRes": 2,
+      "explosiveRes": 0,
+      "overboostMax": 3,
+      "threat": 2,
+      "price": 8000,
+      "traits": [
+        {
+          "name": "Crossfeed",
+          "text": "When you hit with an energy weapon, your next missile attack before the end of your next turn deals 1 extra damage. The reverse also works."
+        }
+      ],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Painted target",
+          "text": "Once per turn, choose an enemy you hit. The next ally to hit it deals 1 extra damage."
+        },
+        {
+          "count": 4,
+          "name": "Resonance lock",
+          "text": "Allies attacking your painted target ignore 10% of its evasion."
+        }
+      ]
+    },
+    {
+      "id": "proteus",
+      "name": "Proteus",
+      "part": "core",
+      "manufacturer": "Raali Collective",
+      "role": "Any",
+      "capacity": 8,
+      "durability": 5,
+      "armor": 0,
+      "heatRes": 1,
+      "explosiveRes": 1,
+      "overboostMax": 3,
+      "threat": 3,
+      "price": 8500,
+      "traits": [
+        {
+          "name": "Adaptive lattice",
+          "text": "Before each mission, choose a Role. This Core has that Role for the mission and counts double as usual."
+        }
+      ],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Second guess",
+          "text": "Once per combat, reroll one of your evasion rolls."
+        },
+        {
+          "count": 4,
+          "name": "Third guess",
+          "text": "Use Second guess once every 3 turns instead."
+        }
+      ]
+    },
+    {
+      "id": "pathlight",
+      "name": "Pathlight",
+      "part": "head",
+      "manufacturer": "Shinamo",
+      "role": "Velox",
+      "draw": 1,
+      "durability": 1,
+      "threat": 0,
+      "price": 2000,
+      "traits": [],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Slipstream",
+          "text": "After you Overboost, gain +10% evasion until your next turn."
+        }
+      ]
+    },
+    {
+      "id": "visor",
+      "name": "Visor",
+      "part": "head",
+      "manufacturer": "Cortez United",
+      "role": "Testudo",
+      "draw": 2,
+      "durability": 3,
+      "threat": 0,
+      "price": 2000,
+      "traits": [],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Threat triage",
+          "text": "The first hit against you each round deals 1 less damage."
+        }
+      ]
+    },
+    {
+      "id": "longwatch",
+      "name": "Longwatch",
+      "part": "head",
+      "manufacturer": "Hylex (HAS)",
+      "role": "Gladius",
+      "draw": 2,
+      "durability": 1,
+      "threat": 0,
+      "price": 2000,
+      "traits": [],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Extended lock",
+          "text": "Your Medium and Heavy ranged weapons gain 1 range."
+        }
+      ]
+    },
+    {
+      "id": "whisper",
+      "name": "Whisper",
+      "part": "head",
+      "manufacturer": "Mesmer",
+      "role": "Corvus",
+      "draw": 1,
+      "durability": 2,
+      "threat": 0,
+      "price": 2000,
+      "traits": [],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Soft jam",
+          "text": "Once per turn, choose an enemy within 6 hexes. It loses 10% evasion against the next attack."
+        }
+      ]
+    },
+    {
+      "id": "lamp",
+      "name": "Lamp",
+      "part": "head",
+      "manufacturer": "Renauld-Montaro",
+      "role": null,
+      "draw": 1,
+      "durability": 2,
+      "threat": 0,
+      "price": 1500,
+      "traits": [],
+      "bonuses": []
+    },
+    {
+      "id": "spectra",
+      "name": "Spectra",
+      "part": "head",
+      "manufacturer": "Borean Group",
+      "role": "Gladius",
+      "draw": 2,
+      "durability": 2,
+      "threat": 2,
+      "price": 4000,
+      "traits": [
+        {
+          "name": "Synchronized optics",
+          "text": "After you hit a target with an energy weapon, your next missile attack against it ignores its evasion."
+        }
+      ],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Hot read",
+          "text": "Your energy weapons deal 1 extra damage to targets within 3 hexes."
+        }
+      ]
+    },
+    {
+      "id": "oracle",
+      "name": "Oracle",
+      "part": "head",
+      "manufacturer": "Raali Collective",
+      "role": "Velox",
+      "draw": 1,
+      "durability": 1,
+      "threat": 3,
+      "price": 5500,
+      "traits": [
+        {
+          "name": "Foresight",
+          "text": "Once per combat, force a reroll of any attack die within 5 hexes."
+        }
+      ],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Already moving",
+          "text": "When an attack misses you, you may move 1 hex."
+        }
+      ]
+    },
+    {
+      "id": "featherlink-arms",
+      "name": "Featherlink Arms",
+      "part": "mountpoints",
+      "manufacturer": "Shinamo",
+      "role": "Velox",
+      "draw": 2,
+      "durability": 2,
+      "slots": [
+        "Medium",
+        "Medium"
+      ],
+      "threat": 0,
+      "price": 3000,
+      "traits": [],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Hollow-forged",
+          "text": "Your Underweight goes up by 1 while at least one slot is underweight.",
+          "effects": [
+            {
+              "stat": "underweight",
+              "add": 1,
+              "when": "underweight"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rampart-arms",
+      "name": "Rampart Arms",
+      "part": "mountpoints",
+      "manufacturer": "Cortez United",
+      "role": "Testudo",
+      "draw": 5,
+      "durability": 5,
+      "slots": [
+        "Heavy",
+        "Medium"
+      ],
+      "threat": 0,
+      "price": 3000,
+      "traits": [],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Shield wall",
+          "text": "Hits against allies adjacent to you deal 1 less damage."
+        }
+      ]
+    },
+    {
+      "id": "quiver-shoulders",
+      "name": "Quiver Shoulders",
+      "part": "mountpoints",
+      "manufacturer": "Hylex (HAS)",
+      "role": "Gladius",
+      "draw": 3,
+      "durability": 2,
+      "slots": [
+        "Medium",
+        "Medium",
+        "Light"
+      ],
+      "threat": 0,
+      "price": 3000,
+      "traits": [],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Ripple fire",
+          "text": "Once per turn, if two of your weapons hit the same target, the second deals 1 extra damage."
+        }
+      ]
+    },
+    {
+      "id": "lattice-arms",
+      "name": "Lattice Arms",
+      "part": "mountpoints",
+      "manufacturer": "Mesmer",
+      "role": "Corvus",
+      "draw": 3,
+      "durability": 3,
+      "slots": [
+        "Medium",
+        "Light",
+        "Light"
+      ],
+      "threat": 0,
+      "price": 3000,
+      "traits": [],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Static bite",
+          "text": "Once per turn, when you hit with a Light weapon, the target loses 1 movement on its next turn."
+        }
+      ]
+    },
+    {
+      "id": "yardarm",
+      "name": "Yardarm",
+      "part": "mountpoints",
+      "manufacturer": "Renauld-Montaro",
+      "role": null,
+      "draw": 3,
+      "durability": 3,
+      "slots": [
+        "Medium",
+        "Medium"
+      ],
+      "threat": 0,
+      "price": 2500,
+      "traits": [],
+      "bonuses": []
+    },
+    {
+      "id": "breaker-arms",
+      "name": "Breaker Arms",
+      "part": "mountpoints",
+      "manufacturer": "Renauld-Montaro",
+      "role": "Gladius",
+      "draw": 4,
+      "durability": 4,
+      "slots": [
+        "Heavy",
+        "Heavy"
+      ],
+      "threat": 2,
+      "price": 5000,
+      "traits": [
+        {
+          "name": "Braced",
+          "text": "If you haven't moved this turn, your Heavy weapons deal 1 extra damage."
+        }
+      ],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Follow-through",
+          "text": "When you destroy an enemy, you may move 1 hex."
+        }
+      ]
+    },
+    {
+      "id": "mantle-arm",
+      "name": "Mantle Arm",
+      "part": "mountpoints",
+      "manufacturer": "Raali Collective",
+      "role": "Velox",
+      "draw": 2,
+      "durability": 2,
+      "slots": [
+        "Medium",
+        "Unique"
+      ],
+      "integrated": [
+        "unfolding-blade"
+      ],
+      "threat": 3,
+      "price": 6500,
+      "traits": [
+        {
+          "name": "Lunge",
+          "text": "If you Overboosted this turn, the Unfolding Blade deals 2 extra damage."
+        }
+      ],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Pass through",
+          "text": "You may Overboost through hexes that enemies occupy."
+        }
+      ]
+    },
+    {
+      "id": "light-reverse-joint-legs",
+      "name": "Light Reverse-Joint Legs",
+      "part": "mobility",
+      "manufacturer": "Shinamo",
+      "role": "Velox",
+      "draw": 2,
+      "durability": 2,
+      "movement": 3,
+      "evasion": 20,
+      "threat": 0,
+      "price": 3000,
+      "traits": [],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Spring step",
+          "text": "You may jump over obstacles and units while moving or Overboosting."
+        }
+      ]
+    },
+    {
+      "id": "bulwark-legs",
+      "name": "Bulwark Legs",
+      "part": "mobility",
+      "manufacturer": "Cortez United",
+      "role": "Testudo",
+      "draw": 5,
+      "durability": 5,
+      "movement": 2,
+      "evasion": 0,
+      "threat": 0,
+      "price": 3000,
+      "traits": [],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Dug in",
+          "text": "If you didn't move on your turn, gain 1 Armor until your next turn. You can't be pushed."
+        }
+      ]
+    },
+    {
+      "id": "skirmish-legs",
+      "name": "Skirmish Legs",
+      "part": "mobility",
+      "manufacturer": "Hylex (HAS)",
+      "role": "Gladius",
+      "draw": 3,
+      "durability": 3,
+      "movement": 2,
+      "evasion": 10,
+      "threat": 0,
+      "price": 3000,
+      "traits": [],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Shoot and scoot",
+          "text": "Once per turn, after you attack, you may move 1 hex."
+        }
+      ]
+    },
+    {
+      "id": "drift-skirt",
+      "name": "Drift Skirt (hover)",
+      "part": "mobility",
+      "manufacturer": "Borean Group",
+      "role": "Corvus",
+      "draw": 3,
+      "durability": 2,
+      "movement": 2,
+      "evasion": 15,
+      "threat": 0,
+      "price": 3000,
+      "traits": [],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Lead the way",
+          "text": "Once per turn, an ally within 3 hexes gains 1 movement on its next turn."
+        }
+      ]
+    },
+    {
+      "id": "infantry-legs",
+      "name": "Infantry Legs",
+      "part": "mobility",
+      "manufacturer": "Cortez United",
+      "role": null,
+      "draw": 3,
+      "durability": 4,
+      "movement": 2,
+      "evasion": 10,
+      "threat": 0,
+      "price": 2500,
+      "traits": [],
+      "bonuses": []
+    },
+    {
+      "id": "criterium-wheels",
+      "name": "Criterium Wheels",
+      "part": "mobility",
+      "manufacturer": "Shinamo",
+      "role": "Velox",
+      "draw": 3,
+      "durability": 2,
+      "movement": 4,
+      "evasion": 15,
+      "threat": 2,
+      "price": 5000,
+      "traits": [
+        {
+          "name": "Road speed",
+          "text": "Base movement 4. Rough terrain costs double."
+        }
+      ],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Draft",
+          "text": "If you moved 4 or more hexes this turn, gain +10% evasion until your next turn."
+        }
+      ]
+    },
+    {
+      "id": "orbweaver-legs",
+      "name": "Orbweaver Legs",
+      "part": "mobility",
+      "manufacturer": "Raali Collective",
+      "role": "Corvus",
+      "draw": 3,
+      "durability": 3,
+      "movement": 3,
+      "evasion": 10,
+      "threat": 3,
+      "price": 6500,
+      "traits": [
+        {
+          "name": "Any surface",
+          "text": "You may walk on walls and ceilings, and ignore rough terrain."
+        }
+      ],
+      "bonuses": [
+        {
+          "count": 2,
+          "name": "Anchor line",
+          "text": "Once per turn, pull an ally or enemy within 3 hexes 1 hex toward you."
+        }
+      ]
+    }
+  ],
+  "weapons": [
+    {
+      "id": "cadence-smg",
+      "name": "Cadence SMG",
+      "manufacturer": "Shinamo",
+      "size": "Light",
+      "type": "Kinetic",
+      "range": 3,
+      "melee": false,
+      "damage": [
+        2
+      ],
+      "threat": 0,
+      "price": 1000,
+      "effect": ""
+    },
+    {
+      "id": "pocket-edge",
+      "name": "Pocket Edge",
+      "manufacturer": "Shinamo",
+      "size": "Light",
+      "type": "Kinetic",
+      "range": 1,
+      "melee": true,
+      "damage": [
+        3
+      ],
+      "threat": 0,
+      "price": 1000,
+      "effect": ""
+    },
+    {
+      "id": "sparrow-micro-missiles",
+      "name": "Sparrow Micro-Missiles",
+      "manufacturer": "Hylex (HAS)",
+      "size": "Light",
+      "type": "Explosive",
+      "range": 5,
+      "melee": false,
+      "damage": [
+        2
+      ],
+      "threat": 0,
+      "price": 1000,
+      "effect": ""
+    },
+    {
+      "id": "hush-needler",
+      "name": "Hush Needler",
+      "manufacturer": "Mesmer",
+      "size": "Light",
+      "type": "Kinetic",
+      "range": 4,
+      "melee": false,
+      "damage": [
+        1
+      ],
+      "threat": 2,
+      "price": 3000,
+      "effect": "The target can't Overboost and loses 1 movement on its next turn."
+    },
+    {
+      "id": "r-4-service-rifle",
+      "name": "R-4 Service Rifle",
+      "manufacturer": "Renauld-Montaro",
+      "size": "Medium",
+      "type": "Kinetic",
+      "range": 5,
+      "melee": false,
+      "damage": [
+        4
+      ],
+      "threat": 0,
+      "price": 1500,
+      "effect": ""
+    },
+    {
+      "id": "lumen-beam-rifle",
+      "name": "Lumen Beam Rifle",
+      "manufacturer": "Borean Group",
+      "size": "Medium",
+      "type": "Heat",
+      "range": 5,
+      "melee": false,
+      "damage": [
+        4
+      ],
+      "threat": 0,
+      "price": 1500,
+      "effect": ""
+    },
+    {
+      "id": "spatha",
+      "name": "Spatha",
+      "manufacturer": "Cortez United",
+      "size": "Medium",
+      "type": "Kinetic",
+      "range": 1,
+      "melee": true,
+      "damage": [
+        5
+      ],
+      "threat": 0,
+      "price": 1500,
+      "effect": ""
+    },
+    {
+      "id": "scutum",
+      "name": "Scutum",
+      "manufacturer": "Cortez United",
+      "size": "Medium",
+      "type": null,
+      "range": 0,
+      "melee": false,
+      "damage": [],
+      "threat": 0,
+      "price": 1500,
+      "effect": "Shield. While equipped, gain 1 Armor and 1 Explosive Resistance.",
+      "effects": [
+        {
+          "stat": "armor",
+          "add": 1
+        },
+        {
+          "stat": "explosiveRes",
+          "add": 1
+        }
+      ]
+    },
+    {
+      "id": "harrier-homing-launcher",
+      "name": "Harrier Homing Launcher",
+      "manufacturer": "Hylex (HAS)",
+      "size": "Medium",
+      "type": "Explosive",
+      "range": 7,
+      "melee": false,
+      "damage": [
+        4
+      ],
+      "threat": 2,
+      "price": 3500,
+      "effect": "Halves the target's evasion."
+    },
+    {
+      "id": "boomerang-array",
+      "name": "Boomerang Array",
+      "manufacturer": "Raali Collective",
+      "size": "Medium",
+      "type": "Kinetic",
+      "range": 5,
+      "melee": false,
+      "damage": [
+        4
+      ],
+      "threat": 3,
+      "price": 5000,
+      "effect": "On a hit, a second enemy within 3 hexes of the target takes 3 damage."
+    },
+    {
+      "id": "longarm-field-cannon",
+      "name": "Longarm Field Cannon",
+      "manufacturer": "Cortez United",
+      "size": "Heavy",
+      "type": "Kinetic",
+      "range": 7,
+      "melee": false,
+      "damage": [
+        6
+      ],
+      "threat": 0,
+      "price": 2500,
+      "effect": ""
+    },
+    {
+      "id": "forge-maul",
+      "name": "Forge Maul",
+      "manufacturer": "Renauld-Montaro",
+      "size": "Heavy",
+      "type": "Kinetic",
+      "range": 1,
+      "melee": true,
+      "damage": [
+        7
+      ],
+      "threat": 0,
+      "price": 2500,
+      "effect": ""
+    },
+    {
+      "id": "swarm-rack",
+      "name": "Swarm Rack",
+      "manufacturer": "Hylex (HAS)",
+      "size": "Heavy",
+      "type": "Explosive",
+      "range": 6,
+      "melee": false,
+      "damage": [
+        5
+      ],
+      "threat": 0,
+      "price": 2500,
+      "effect": "Also deals 1 damage to units adjacent to the target."
+    },
+    {
+      "id": "solstice-repeating-cannon",
+      "name": "Solstice Repeating Cannon",
+      "manufacturer": "Borean Group",
+      "size": "Heavy",
+      "type": "Heat",
+      "range": 5,
+      "melee": false,
+      "damage": [
+        4,
+        4
+      ],
+      "threat": 2,
+      "price": 4500,
+      "effect": "Two separate attacks. They may have different targets."
+    },
+    {
+      "id": "rams-head-impact-driver",
+      "name": "Ram's Head Impact Driver",
+      "manufacturer": "Renauld-Montaro",
+      "size": "Heavy",
+      "type": "Kinetic",
+      "range": 1,
+      "melee": true,
+      "damage": [
+        9
+      ],
+      "threat": 3,
+      "price": 6000,
+      "effect": "Pushes the target 2 hexes."
+    },
+    {
+      "id": "unfolding-blade",
+      "name": "Unfolding Blade",
+      "manufacturer": "Raali Collective",
+      "size": "Unique",
+      "type": "Heat",
+      "range": 1,
+      "melee": true,
+      "damage": [
+        6
+      ],
+      "threat": 0,
+      "price": 0,
+      "effect": "Integrated into the Mantle Arm. Its price and Threat are part of the arm."
+    }
+  ]
+}
