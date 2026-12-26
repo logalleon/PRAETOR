@@ -52,15 +52,23 @@ export function mountedWeapons(game, build) {
   });
 }
 
-/** The price the formula in rules.pricing gives, or null if a Threat has no premium set. */
+/** What an item's Threat adds to its price: one rate per point, and a higher one past `highAbove`. */
+export function threatPremium(pricing, threat) {
+  const { perPoint, highAbove, perHighPoint } = pricing.threat;
+  return Math.min(threat, highAbove) * perPoint + Math.max(0, threat - highAbove) * perHighPoint;
+}
+
+/** The price the formula in rules.pricing gives, or null for Unique weapons, which are priced with their part. */
 export function formulaPrice(game, item) {
   const p = game.rules.pricing;
-  const premium = p.threat[item.threat];
-  if (premium === undefined) return null;
   if (item.size === 'Unique') return null;
-  if (item.size) return p.weapon[item.size] + premium;
+  const premium = threatPremium(p, item.threat);
+  if (item.size) {
+    const extra = { Heat: p.energyExtra, Electric: p.energyExtra, Explosive: p.explosiveExtra }[item.type] ?? 0;
+    return p.weapon[item.size] + extra + premium;
+  }
   const base = item.part === 'core' ? p.core + p.perCapacity * item.capacity : p[item.part];
-  return base + (item.role ? p.roleTag : 0) + premium;
+  return base + (item.part === 'head' ? p.headExtra : 0) + (item.role ? p.roleTag : 0) + premium;
 }
 
 /**
@@ -261,6 +269,10 @@ export function validateGame(game) {
   if (!['mech', 'item'].includes(r.threatCapScope)) errors.push('Rules: threatCapScope must be "mech" or "item"');
   if (!Array.isArray(r.licenses) || !r.licenses.length) errors.push('Rules: needs a list of licenses');
   if (!r.pricing?.weapon || !r.pricing?.threat) errors.push('Rules: needs a pricing section');
+  else {
+    needNumbers({ name: 'Rules, pricing', ...r.pricing }, ['core', 'perCapacity', 'head', 'mountpoints', 'mobility', 'roleTag', 'headExtra', 'energyExtra', 'explosiveExtra']);
+    needNumbers({ name: 'Rules, pricing by Threat', ...r.pricing.threat }, ['perPoint', 'highAbove', 'perHighPoint']);
+  }
   return errors;
 }
 

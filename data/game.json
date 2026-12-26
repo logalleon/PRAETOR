@@ -50,17 +50,18 @@
       "mountpoints": 2500,
       "mobility": 2500,
       "roleTag": 500,
+      "headExtra": 500,
+      "energyExtra": 500,
+      "explosiveExtra": 500,
       "weapon": {
         "Light": 1000,
         "Medium": 1500,
         "Heavy": 2500
       },
       "threat": {
-        "0": 0,
-        "2": 2000,
-        "3": 3500,
-        "5": 7000,
-        "6": 9000
+        "perPoint": 2000,
+        "highAbove": 10,
+        "perHighPoint": 3000
       }
     }
   },
@@ -233,7 +234,7 @@
       "explosiveRes": 0,
       "overboostMax": 3,
       "threat": 2,
-      "price": 8000,
+      "price": 10000,
       "traits": [
         {
           "name": "Crossfeed",
@@ -266,7 +267,7 @@
       "explosiveRes": 1,
       "overboostMax": 3,
       "threat": 3,
-      "price": 8500,
+      "price": 11000,
       "traits": [
         {
           "name": "Adaptive lattice",
@@ -297,7 +298,7 @@
       "targeting": 1,
       "scanning": 8,
       "threat": 0,
-      "price": 2000,
+      "price": 2500,
       "traits": [],
       "bonuses": [
         {
@@ -318,7 +319,7 @@
       "targeting": 1,
       "scanning": 6,
       "threat": 0,
-      "price": 2000,
+      "price": 2500,
       "traits": [],
       "bonuses": [
         {
@@ -339,7 +340,7 @@
       "targeting": 2,
       "scanning": 12,
       "threat": 0,
-      "price": 2000,
+      "price": 2500,
       "traits": [],
       "bonuses": [
         {
@@ -360,7 +361,7 @@
       "targeting": 2,
       "scanning": 10,
       "threat": 0,
-      "price": 2000,
+      "price": 2500,
       "traits": [],
       "bonuses": [
         {
@@ -382,7 +383,7 @@
       "targeting": 1,
       "scanning": 8,
       "threat": 0,
-      "price": 1500,
+      "price": 2000,
       "traits": [],
       "bonuses": []
     },
@@ -397,7 +398,7 @@
       "targeting": 2,
       "scanning": 10,
       "threat": 2,
-      "price": 4000,
+      "price": 6500,
       "traits": [
         {
           "name": "Synchronized optics",
@@ -423,7 +424,7 @@
       "targeting": 3,
       "scanning": 12,
       "threat": 3,
-      "price": 5500,
+      "price": 8500,
       "traits": [
         {
           "name": "Foresight",
@@ -569,7 +570,7 @@
         "Heavy"
       ],
       "threat": 2,
-      "price": 5000,
+      "price": 7000,
       "traits": [
         {
           "name": "Braced",
@@ -600,7 +601,7 @@
         "unfolding-blade"
       ],
       "threat": 3,
-      "price": 6500,
+      "price": 9000,
       "traits": [
         {
           "name": "Lunge",
@@ -726,7 +727,7 @@
       "movement": 4,
       "evasion": 15,
       "threat": 2,
-      "price": 5000,
+      "price": 7000,
       "traits": [
         {
           "name": "Road speed",
@@ -752,7 +753,7 @@
       "movement": 3,
       "evasion": 10,
       "threat": 3,
-      "price": 6500,
+      "price": 9000,
       "traits": [
         {
           "name": "Any surface",
@@ -813,7 +814,7 @@
         2
       ],
       "threat": 0,
-      "price": 1000,
+      "price": 1500,
       "effect": ""
     },
     {
@@ -828,7 +829,7 @@
         1
       ],
       "threat": 2,
-      "price": 3000,
+      "price": 5000,
       "effect": "The target can't Overboost and loses 1 movement on its next turn."
     },
     {
@@ -849,7 +850,7 @@
         "Arcing"
       ],
       "threat": 1,
-      "price": 3000,
+      "price": 3500,
       "effect": ""
     },
     {
@@ -879,7 +880,7 @@
         4
       ],
       "threat": 0,
-      "price": 1500,
+      "price": 2000,
       "effect": ""
     },
     {
@@ -935,7 +936,7 @@
       "spread": 2,
       "opportunity": 2,
       "threat": 2,
-      "price": 3500,
+      "price": 5500,
       "effect": ""
     },
     {
@@ -953,7 +954,7 @@
         "Homing"
       ],
       "threat": 2,
-      "price": 3500,
+      "price": 6000,
       "effect": "Halves the target's evasion."
     },
     {
@@ -968,7 +969,7 @@
         4
       ],
       "threat": 3,
-      "price": 5000,
+      "price": 7500,
       "effect": "On a hit, a second enemy within 3 hexes of the target takes 3 damage."
     },
     {
@@ -1014,7 +1015,7 @@
         5
       ],
       "threat": 0,
-      "price": 2500,
+      "price": 3000,
       "effect": "Also deals 1 damage to units adjacent to the target."
     },
     {
@@ -1030,7 +1031,7 @@
         4
       ],
       "threat": 2,
-      "price": 4500,
+      "price": 7000,
       "effect": "Two separate attacks. They may have different targets."
     },
     {
@@ -1046,7 +1047,7 @@
       ],
       "opportunity": 1,
       "threat": 3,
-      "price": 6000,
+      "price": 8500,
       "effect": "Pushes the target 2 hexes."
     },
     {

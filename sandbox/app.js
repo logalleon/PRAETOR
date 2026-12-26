@@ -103,7 +103,7 @@ function input(path, kind, label, extra = '') {
     return `<select ${attrs}>${options.map(([v, n]) => `<option value="${v}" ${v === text ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
   }
   if (kind === 'text' && /text|effect/.test(path.split('/')[1])) return `<textarea ${attrs}>${esc(text)}</textarea>`;
-  const step = path.endsWith('price') || path.includes('/pricing') ? 500 : 1;
+  const step = path.endsWith('price') || (path.includes('/pricing') && !path.endsWith('highAbove')) ? 500 : 1;
   return kind === 'num' || kind === 'signed'
     ? `<input type="number" step="${step}" ${kind === 'num' ? 'min="0"' : ''} value="${esc(text)}" ${attrs}>`
     : `<input value="${esc(text)}" ${attrs}>`;
@@ -281,11 +281,12 @@ function rulesView() {
         <td>${input(`rules/licenses.${i}.threatCap`, 'cap', `License ${l.name} Threat cap`, 'placeholder="No cap"')}</td>
         <td>${input(`rules/licenses.${i}.missionPay`, 'num', `License ${l.name} mission pay`)}</td></tr>`).join('')}
     </tbody></table></div>
-    <div class="item"><h2>Price formula</h2><p class="hint">Price = base + Role tag + Threat premium. Changing this doesn't change any prices until you reprice.</p>
+    <div class="item"><h2>Price formula</h2><p class="hint">Price = base + extras + Threat. Heat and Electric count as energy. Changing this doesn't change any prices until you reprice.</p>
       <div class="fields">
       ${field('Core base', 'pricing.core')}${field('Per Capacity', 'pricing.perCapacity')}${field('Head', 'pricing.head')}${field('Mountpoints', 'pricing.mountpoints')}${field('Mobility', 'pricing.mobility')}${field('Role tag', 'pricing.roleTag')}
       ${SIZES.map((s) => field(`${s} weapon`, `pricing.weapon.${s}`)).join('')}
-      ${Object.keys(rules.pricing.threat).filter((t) => t !== '0').map((t) => field(`Threat ${t}`, `pricing.threat.${t}`)).join('')}
+      ${field('Head extra', 'pricing.headExtra')}${field('Energy extra', 'pricing.energyExtra')}${field('Explosive extra', 'pricing.explosiveExtra')}
+      ${field('Per Threat', 'pricing.threat.perPoint')}${field('High Threat is above', 'pricing.threat.highAbove')}${field('Per high Threat', 'pricing.threat.perHighPoint')}
       </div><p style="margin-top:12px"><button data-act="reprice" data-key="reprice">Reprice everything by formula</button></p></div>
   </div>`;
 }
@@ -302,7 +303,7 @@ function renderOutputs() {
     const use = `<button class="link" data-act="use-price" data-id="${item.id}">Use it</button>`;
     if (el.dataset.formula) el.innerHTML = price === null ? 'n/a' : price === item.price ? usd(price) : `${usd(price)} ${use}`;
     else if (item.size === 'Unique' || price === item.price) el.textContent = '';
-    else el.innerHTML = price === null ? `The price formula has no premium for Threat ${item.threat}.` : `The price formula gives ${usd(price)}. ${use}`;
+    else el.innerHTML = `The price formula gives ${usd(price)}. ${use}`;
   }
   const html = edited()
     ? '<span>Unsaved stat edits</span><button data-act="discard">Discard</button><button class="primary" data-act="save">Save to file</button>'

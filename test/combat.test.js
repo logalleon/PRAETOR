@@ -6,7 +6,8 @@ import { distance, fromCell, key, reachable, toCell, triangles } from '../sandbo
 import { validateGame } from '../sandbox/engine.js';
 
 const game = JSON.parse(await readFile(new URL('../data/game.json', import.meta.url), 'utf8'));
-const builds = JSON.parse(await readFile(new URL('../data/builds.json', import.meta.url), 'utf8'));
+// An open budget, so price changes don't stop these builds from fighting.
+const builds = JSON.parse(await readFile(new URL('../data/builds.json', import.meta.url), 'utf8')).map((b) => ({ ...b, budget: 1e6 }));
 
 // Fixed units, so these tests keep passing while the real data is rebalanced.
 const weapon = (extra) => ({ name: 'Gun', type: 'Kinetic', range: 5, damage: [3], effect: '', tags: [], opportunity: null, spread: null, burst: null, falloff: null, limited: null, charges: null, ...extra });

@@ -22,7 +22,8 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 - [ ] Confirm the Light Mars-Model UCAM's Threat (0 for now).
 - [ ] React to the two draft enemies: Heavy Vulcan-Model UCAM and Mercury-Model Disruptor UCAM.
 - [ ] React to the proposed Targeting and Scanning values on Heads.
-- [ ] What should Threat 1 cost in the price formula? It has no premium yet. The $3,000 grenade implies $2,000, the same as Threat 2.
+- [ ] Three sample builds now cost more than $20,000: Gladius missile boat ($23,500), Corvus controller ($22,000) and Mixed gun platform ($25,000). Change the builds, the budget or the prices?
+- [ ] Check License prices and mission pay against the new part prices.
 - [ ] Railguns: stats, how much damage piercing full cover costs, and which cover stops them.
 - [ ] Should the Swarm Rack use Burst instead of its own text?
 - [ ] Should the Sparrow Micro-Missiles and Swarm Rack be Homing? Only the Harrier is.
