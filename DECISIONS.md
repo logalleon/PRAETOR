@@ -52,17 +52,26 @@ When a decision changes, edit its entry and date it. **Assumptions** are choices
 - **Armor** absorbs that much Kinetic damage from each hit. Heat, Explosive and Electric Resistance do the same for their own types.
 - They can stop a hit completely. This replaces the simulator's earlier rule that a hit always deals at least 1.
 - **Minimum X** on an attack means a hit always deals at least X.
-- Armor is a big advantage early on. A Core with Armor 3 would likely be Threat 6.
+- Armor is a big advantage early on, so each point generally adds Threat. A Core with Armor 3 would likely be Threat 6.
+- The exception is that **certain Testudo Cores start with 1 Armor**. The Palisade does, at Threat 0.
+- Other early Armor is temporary and comes from the Shield Unit, which replaces the Scutum.
+
+> **Cortez United Shield Unit**
+> Limited: 2
+> Tactical: You gain 1 Armor until the start of your next turn
 
 ## Zero Durability
 
 *2026-12-26*
 
-When a Praetor drops to 0 Durability, roll a **d10**:
+When a player's or **Unique** enemy's mech drops to 0 Durability, roll a **d10**:
 
-- **On a 10 (the 0 face)**, it explodes. The pilot dies, and it deals **1d12 Explosive damage per License level** in a burst around it.
+- **On a 10 (the 0 face)**, it explodes. The pilot dies, and it deals **1d12 Explosive damage per License level** to everything within 1 hex (Burst 1).
 - **On anything else**, its systems are failing. It loses **two weapon systems** and returns to **License level + 1** Durability.
+- **Lost weapons are random.** Number the weapons on a d6, or a d8 for a mech with many, and roll until two are hit.
 - **The next time** it drops to 0, it explodes without a roll.
+
+Every other enemy is simply destroyed at 0.
 
 ## Licenses and Role bonuses
 
@@ -174,6 +183,7 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 
 - Each enemy has a **style**, such as Ravager or Launcher, which tells the enemy logic and a real GM how it behaves.
 - There are at most 6 to 8 styles, and one is always **Unique**: a specific pilot with their own paragraph.
+- A **Ravager** goes for someone in the open instead of a target behind full cover.
 - The draft is in [ENEMY_STYLES.md](ENEMY_STYLES.md).
 
 ## Enemy Threat
@@ -282,8 +292,10 @@ Each of these is easy to change. They are not Logan's decisions yet.
 23. **Every Praetor has an unarmed attack** for 1 kinetic damage at range 1, without Opportunity. Enemies don't have one unless it is listed.
 24. **All melee weapons have Opportunity 1.** The Harrier Homing Launcher is the only player weapon with Homing.
 25. **Four proposed Role bonuses are marked Tactical:** Shared telemetry, Soft jam, Lead the way and Anchor line.
-26. **The zero Durability rule is for players only.** Enemies are destroyed at 0. The fight ends when one side has nobody left.
-27. **A mech's explosion has Burst 1** and no attack roll, so it can't be evaded. Explosive Resistance still helps. It can set off other players' mechs.
-28. **The two lost weapon systems are picked at random** from those that still work. Unarmed attacks and shields don't count. A mech with fewer than two loses what it has.
+26. **A Unique enemy counts as License I**, unless its data has a `license` number. That sets its explosion damage and the Durability it returns with. The fight ends when one side has nobody left.
+27. **A mech's explosion has no attack roll**, so it can't be evaded. Explosive Resistance still helps. It can set off other mechs that follow this rule.
+28. **Unarmed attacks and shields aren't weapon systems** that a failing mech can lose. A mech with two or fewer loses them all.
 29. **Fair on paper** means equal total Threat and a number of units within one of each other. This fits both of Logan's examples for a party of four.
-30. **The Light Mars-Model UCAM is Threat 0**, like the UCAMs in the first example.
+30. **The Shield Unit is a Medium item in a weapon slot**, at Threat 0 and $1,500, like the Scutum it replaces. It works while Jammed.
+31. **The Foundry 10 Core has no Armor**, because it isn't a Testudo Core and has no Threat.
+32. **The Light Mars-Model UCAM is Threat 0**, like the UCAMs in the first example.

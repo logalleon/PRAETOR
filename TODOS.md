@@ -6,9 +6,8 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 
 ### Combat rules
 
-- [ ] How far does a mech's explosion reach, and can it be evaded? Burst 1 and no, for now.
-- [ ] Do enemies follow the zero Durability rule too? They are just destroyed for now.
-- [ ] Who picks the two lost weapon systems, and do repairs bring them back? Random for now.
+- [ ] Can a mech's explosion be evaded? Not for now.
+- [ ] When are lost weapon systems repaired?
 - [ ] Can fliers pass over other units, or only terrain? Only terrain for now.
 - [ ] Does partial cover help against Homing and Arcing? It does for now.
 - [ ] Is Disrupt only for locks on yourself, or can it protect an ally?
@@ -19,8 +18,9 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 ### Parts and enemies
 
 - [ ] React to the draft in ENEMY_STYLES.md.
-- [ ] Set the Threat of items with Armor. At about 2 Threat per point, the Palisade, Foundry 10 and Scutum look too cheap at Threat 0.
-- [ ] Which weapons get a Minimum? The Testudo wall can stop every attack of the current Threat 0 enemies when it stands still.
+- [ ] Settle how much Threat a point of Armor adds. About 2 fits "Armor 3 is Threat 6".
+- [ ] Confirm the Shield Unit's size, Threat and price, and the Foundry 10 losing its Armor.
+- [ ] Which weapons get a Minimum? With its Shield Unit up, the Testudo wall can stop every attack of the current Threat 0 enemies when it stands still.
 - [ ] Which Heads, Role bonuses and sniper-style weapons give Accuracy, and which parts besides Mobility give Evasion? The fields are ready, but nothing uses them yet.
 - [ ] Confirm the Light Mars-Model UCAM's Threat (0 for now).
 - [ ] React to the two draft enemies: Heavy Vulcan-Model UCAM and Mercury-Model Disruptor UCAM.

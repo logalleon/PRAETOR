@@ -14,7 +14,7 @@ const weapon = (extra) => ({ name: 'Gun', type: 'Kinetic', range: 5, damage: [3]
 const unit = (id, side, hex, extra = {}) => {
   const u = {
     id, name: id, group: id, side, hex, threat: 0, durability: 10, maxDurability: 10, movement: 2, evasion: 0, armor: 0, heatRes: 0,
-    explosiveRes: 0, electricRes: 0, accuracy: 0, overboost: 0, overboostEvery: 3, cooldown: 0, targeting: 1, scanning: 0, reacted: 0, license: 1, failed: false,
+    explosiveRes: 0, electricRes: 0, accuracy: 0, overboost: 0, overboostEvery: 3, cooldown: 0, targeting: 1, scanning: 0, reacted: 0, license: 1, failed: false, unique: false, boosts: [],
     locks: [], conditions: {}, tactical: [], weapons: [weapon()], notes: [], moved: 0, used: { mobility: null, tactical: null, weapons: 0 }, ...extra,
   };
   return { ...u, fired: u.weapons.map(() => 0) };
@@ -328,6 +328,60 @@ test('an explosion can set off another player, and a lost weapon cannot be used'
   assert.deepEqual([b.phase, b.winner, b.log.filter((l) => l.text.includes('exploded')).length], ['over', 'enemy', 2]);
   const c = fight([unit('p', 'player', at(1, 1), { weapons: [weapon({ lost: true })] }), unit('e', 'enemy', at(3, 1))]);
   assert.throws(() => attack(c), /out of action/);
+});
+
+test('lost weapons are rolled on a d6, or a bigger die for more weapons, until two are hit', () => {
+  const lose = (n, dice) => {
+    const guns = Array.from({ length: n }, (_, i) => weapon({ name: `W${i + 1}` }));
+    const b = { ...fight([unit('p', 'player', at(1, 1), { weapons: guns }), unit('e', 'enemy', at(9, 9))]), dice };
+    const after = act(b, { type: 'setDurability', unit: 'p', value: 0 });
+    return { p: findUnit(after, 'p'), text: after.log.at(-1).text };
+  };
+  for (const [n, die] of [[3, 'd6'], [7, 'd8']]) {
+    for (let dice = 1; dice <= 30; dice++) {
+      const { p, text } = lose(n, dice);
+      if (!alive(p)) continue;
+      const rolls = text.match(new RegExp(`\\(${die}: ([\\d, ]+)\\)`))[1].split(', ').map(Number);
+      const lost = p.weapons.flatMap((w, i) => (w.lost ? [i + 1] : [])).sort();
+      assert.deepEqual([...new Set(rolls.filter((x) => x <= n))].sort(), lost);
+      assert.equal(lost.length, 2);
+    }
+  }
+});
+
+test('a Unique enemy can fail or explode at 0 Durability like a player', () => {
+  const ends = new Set();
+  for (let dice = 1; dice <= 60; dice++) {
+    const b = { ...fight([unit('p', 'player', at(1, 1), { durability: 99, weapons: [weapon({ damage: [50] })] }), unit('e', 'enemy', at(2, 1), { unique: true })]), dice };
+    const after = attack(b);
+    const e = findUnit(after, 'e');
+    const taken = 99 - findUnit(after, 'p').durability;
+    ends.add(alive(e) ? 'failing' : 'exploded');
+    if (alive(e)) assert.deepEqual([e.durability, taken], [2, 0]);
+    else assert.ok(taken >= 1 && taken <= 12);
+  }
+  assert.equal(ends.size, 2);
+});
+
+test('the Shield Unit gives 1 Armor until the next turn, twice', () => {
+  const wall = builds.find((x) => x.id === 'testudo-wall');
+  let b = createBattle(game, { players: [wall], blocks: [{ name: 'A', enemies: ['ucam'] }] });
+  b = act(b, { type: 'start' });
+  const mine = () => findUnit(b, 'player-1');
+  const next = () => { b = act(b, { type: 'endTurn' }); };
+  if (actingGroup(b).side === 'enemy') next();
+  const armor = mine().armor;
+  for (let i = 0; i < 2; i++) {
+    b = act(b, { type: 'tactical', unit: 'player-1', index: 0 });
+    assert.equal(mine().armor, armor + 1);
+    next();
+    assert.equal(mine().armor, armor + 1, 'it lasts through the enemy turn');
+    next();
+    assert.equal(mine().armor, armor);
+  }
+  assert.throws(() => act(b, { type: 'tactical', unit: 'player-1', index: 0 }), /out of charges/);
+  b = act(b, { type: 'resupply', unit: 'player-1' });
+  act(b, { type: 'tactical', unit: 'player-1', index: 0 });
 });
 
 test('a weapon can inflict a condition on a hit, and its Accuracy is its own', () => {

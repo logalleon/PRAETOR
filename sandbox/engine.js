@@ -31,7 +31,8 @@ export const findPart = (game, id) => game.parts.find((p) => p.id === id);
 export const findWeapon = (game, id) => game.weapons.find((w) => w.id === id);
 /** What a unit is allowed in one turn: two actions, so at most two weapons. */
 export const ACTIONS_PER_TURN = 2;
-export const TACTICAL_KINDS = ['disengage', 'disrupt'];
+export const TACTICAL_KINDS = ['disengage', 'disrupt', 'boost'];
+export const BOOST_STATS = ['armor', 'heatRes', 'explosiveRes', 'electricRes', 'evasion'];
 
 export const findEnemy = (game, id) => game.enemies?.find((e) => e.id === id);
 
@@ -211,6 +212,10 @@ export function validateGame(game) {
       else if (e.stat === 'damage' && !Array.isArray(e.sizes)) errors.push(`${item.name}: a damage effect needs "sizes"`);
     }
   };
+  const checkTactical = (t, name) => {
+    if (t.kind && !TACTICAL_KINDS.includes(t.kind)) errors.push(`${name}: unknown tactical kind "${t.kind}"`);
+    if (t.kind === 'boost' && !(BOOST_STATS.includes(t.stat) && Number.isFinite(t.add))) errors.push(`${name}: a boost needs an "add" and a "stat", one of ${BOOST_STATS.join(', ')}`);
+  };
   // Weapons and enemy attacks can both be Limited and carry tags.
   const checkUse = (w, name) => {
     if (w.limited !== undefined && w.limited !== null && !(Number.isInteger(w.limited) && w.limited > 0)) errors.push(`${name}: "limited" must be a whole number, 1 or more`);
@@ -220,6 +225,7 @@ export function validateGame(game) {
     if (has(w.burst) && !(Number.isInteger(w.burst) && w.burst > 0)) errors.push(`${name}: "burst" must be a whole number, 1 or more`);
     if (has(w.falloff) && !(Number.isFinite(w.falloff) && w.falloff >= 0)) errors.push(`${name}: "falloff" must be a number, 0 or more`);
     if (has(w.burst) !== has(w.falloff)) errors.push(`${name}: "burst" and "falloff" go together`);
+    if (has(w.tactical)) checkTactical(w.tactical, name);
     needNumbers({ name, ...w }, ['minimum', 'accuracy'].filter((f) => has(w[f])));
     if (has(w.inflicts) && !CONDITION_IDS.includes(w.inflicts)) errors.push(`${name}: "inflicts" must be ${CONDITION_IDS.join(', ')} or empty`);
     if (w.tags !== undefined && !(Array.isArray(w.tags) && w.tags.every((t) => typeof t === 'string'))) errors.push(`${name}: "tags" must be a list of words`);
@@ -258,7 +264,11 @@ export function validateGame(game) {
     needNumbers(e, ['durability', 'movement', 'evasion', 'armor', 'heatRes', 'explosiveRes', 'electricRes', 'targeting', 'scanning'].filter((f) => !undecided(e[f])));
     if (!undecided(e.threat) && !Number.isFinite(e.threat)) errors.push(`${e.name}: "threat" must be a number`);
     if (e.evasion % 5) errors.push(`${e.name}: enemy Evasion goes in steps of 5%`);
-    for (const t of e.tactical ?? []) if (!t.name || (t.kind && !TACTICAL_KINDS.includes(t.kind))) errors.push(`${e.name}: bad tactical action ${JSON.stringify(t)}`);
+    for (const t of e.tactical ?? []) {
+      if (!t.name) errors.push(`${e.name}: a tactical action needs a name`);
+      checkTactical(t, `${e.name}, ${t.name}`);
+    }
+    if (e.license !== undefined) needNumbers(e, ['license']);
     if (!Array.isArray(e.attacks)) { errors.push(`${e.name}: needs an "attacks" list`); continue; }
     for (const a of e.attacks) {
       if (!undecided(a.range)) needNumbers({ ...a, name: `${e.name}, ${a.name}` }, ['range']);

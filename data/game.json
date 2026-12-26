@@ -213,7 +213,7 @@
       "role": null,
       "capacity": 10,
       "durability": 7,
-      "armor": 1,
+      "armor": 0,
       "heatRes": 0,
       "explosiveRes": 0,
       "overboostMax": 3,
@@ -901,27 +901,23 @@
       "effect": ""
     },
     {
-      "id": "scutum",
-      "name": "Scutum",
+      "id": "shield-unit",
+      "name": "Shield Unit",
       "manufacturer": "Cortez United",
       "size": "Medium",
       "type": null,
       "range": 0,
       "melee": false,
       "damage": [],
+      "limited": 2,
+      "tactical": {
+        "kind": "boost",
+        "stat": "armor",
+        "add": 1
+      },
       "threat": 0,
       "price": 1500,
-      "effect": "Shield. While equipped, gain 1 Armor and 1 Explosive Resistance.",
-      "effects": [
-        {
-          "stat": "armor",
-          "add": 1
-        },
-        {
-          "stat": "explosiveRes",
-          "add": 1
-        }
-      ]
+      "effect": "Tactical. Gain 1 Armor until the start of your next turn."
     },
     {
       "id": "medium-weight-tactical-shotgun",

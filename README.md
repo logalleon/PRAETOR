@@ -60,9 +60,11 @@ A bonus with `"tactical": true` costs a Tactical action in combat. A weapon or e
 
 A Head can have `"accuracy"`, and any part can have `"evasion"`, which adds to the Mobility part's.
 
+Equipment such as a shield goes in the weapons list with no damage and a `tactical` entry. `{ "kind": "boost", "stat": "armor", "add": 1 }` gives 1 Armor until the unit's next turn.
+
 ### Enemies
 
-Enemies are in the `enemies` list. A `null` stat is undecided, and `"draft": true` marks a proposal. `"flying": true` lets it cross terrain and avoid melee. Evasion is a percentage in steps of 5. Entries in an enemy's `tactical` list can have a `kind` the simulator understands, `disengage` or `disrupt`. Without one, using it only spends the action.
+Enemies are in the `enemies` list. A `null` stat is undecided, and `"draft": true` marks a proposal. `"flying": true` lets it cross terrain and avoid melee. Evasion is a percentage in steps of 5. Entries in an enemy's `tactical` list can have a `kind` the simulator understands, `disengage`, `disrupt` or `boost`. Without one, using it only spends the action. `"unique": true` marks a named pilot, whose mech can fail or explode at 0 Durability.
 
 ## Combat simulator
 

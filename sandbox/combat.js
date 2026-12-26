@@ -67,9 +67,13 @@ export function mobilityProblem(unit, kind) {
   return actionsLeft(unit) ? null : 'No actions left';
 }
 
-export function tacticalProblem(unit) {
+/** Why a unit can't take a Tactical action now, or null. Name one of its own to check that one too. */
+export function tacticalProblem(unit, tactical) {
   if (unit.conditions.stunned) return 'Stunned';
   if (unit.used.tactical) return 'Tactical action already used';
+  const source = unit.weapons[tactical?.weapon];
+  if (source?.lost) return `${source.name} is out of action`;
+  if (source?.charges === 0) return `${source.name} is out of charges`;
   return actionsLeft(unit) ? null : 'No actions left';
 }
 
@@ -267,15 +271,18 @@ function makeUnit(stats, extra) {
     accuracy: stats.accuracy ?? 0,
     overboost: stats.overboost ?? 0,
     overboostEvery: stats.overboostEvery ?? 3,
-    license: stats.licenseLevel ?? 0,
-    failed: false, // a player's mech survives 0 Durability once
+    license: stats.licenseLevel ?? stats.license ?? 1,
+    unique: Boolean(stats.unique),
+    failed: false, // a player's or Unique mech can survive 0 Durability once
     cooldown: 0, // the d6: Overboost is ready again at 0
     targeting: stats.targeting ?? 1,
     scanning: stats.scanning ?? 0,
     reacted: 0, // the last round it made an Opportunity attack
     locks: [],
     conditions: {},
-    tactical: structuredClone(stats.tactical ?? []),
+    // Equipment such as a shield is mounted like a weapon, but used as a Tactical action.
+    tactical: structuredClone([...(stats.tactical ?? []), ...weapons.flatMap((w, i) => (w.tactical ? [{ name: w.name, text: w.effect, ...w.tactical, weapon: i }] : []))]),
+    boosts: [], // temporary stats, until the start of its next turn
     weapons: weapons.map(({ name, type, range, melee, damage, effect, tags, limited, opportunity, spread, burst, falloff, minimum, accuracy, inflicts, unarmed }) => ({
       name, type, range, melee: Boolean(melee), damage: [...damage], effect: effect ?? '', tags: tags ?? [], opportunity: opportunity ?? null, spread: spread ?? null,
       burst: burst ?? null, falloff: falloff ?? null, limited: limited ?? null, charges: limited ?? null,
@@ -374,6 +381,10 @@ function rollOrder(battle) {
 
 function beginTurn(battle) {
   const group = actingGroup(battle);
+  for (const u of unitsIn(battle, group)) {
+    for (const { stat, add } of u.boosts) u[stat] -= add;
+    u.boosts = [];
+  }
   for (const u of unitsIn(battle, group)) Object.assign(u, freshTurn(u), { cooldown: Math.max(0, u.cooldown - 1) });
   battle.log.push({ kind: 'turn', side: group.side, text: `Round ${battle.round}: ${group.name}` });
 }
@@ -429,24 +440,41 @@ export function pendingOffers(battle) {
 /** Deal damage. Follow it with settle(), once everyone caught in the same attack has taken theirs. */
 const hurt = (unit, damage) => { unit.durability = Math.max(0, unit.durability - damage); };
 
+const canFail = (unit) => unit.side === 'player' || unit.unique;
+
 /**
- * What happens to units that just dropped to 0 Durability. An enemy is destroyed.
- * A player's mech rolls a d10 the first time. On a 10 it explodes. Otherwise it
+ * Pick two working weapon systems by dice. Each has a number, in mount order,
+ * on the smallest die that fits them all. Roll until two different ones come up.
+ */
+function pickLost(battle, unit) {
+  const working = unit.weapons.filter((w) => w.damage.length && !w.unarmed && !w.lost);
+  if (working.length <= 2) return { lost: working, how: '' };
+  const sides = [6, 8, 10, 12, 20].find((n) => n >= working.length) ?? working.length;
+  const rolls = [];
+  const lost = new Set();
+  while (lost.size < 2) {
+    rolls.push(roll(battle, sides));
+    if (working[rolls.at(-1) - 1]) lost.add(working[rolls.at(-1) - 1]);
+  }
+  return { lost: [...lost], how: ` (d${sides}: ${rolls.join(', ')})` };
+}
+
+/**
+ * What happens to units that just dropped to 0 Durability. Most enemies are
+ * destroyed. A player's or Unique enemy's mech rolls a d10 the first time. On a 10 it explodes. Otherwise it
  * loses two weapon systems and carries on with License level + 1 Durability.
  * The second time it always explodes, which can bring down others in turn.
  */
 function settle(battle, units) {
-  const queue = units.filter((u) => !alive(u) && u.side === 'player');
+  const queue = units.filter((u) => !alive(u) && canFail(u));
   while (queue.length) {
     const unit = queue.shift();
     const die = unit.failed ? null : roll(battle, 10);
     if (die !== null && die < 10) {
-      const working = unit.weapons.filter((w) => w.damage.length && !w.unarmed && !w.lost);
-      const lost = [];
-      while (working.length && lost.length < 2) lost.push(...working.splice(roll(battle, working.length) - 1, 1));
+      const { lost, how } = pickLost(battle, unit);
       for (const w of lost) w.lost = true;
       Object.assign(unit, { failed: true, durability: unit.license + 1 });
-      battle.log.push({ kind: 'hit', side: unit.side, text: `${unit.name} is failing: d10 ${die}. It ${lost.length ? `lost ${lost.map((w) => w.name).join(' and ')}, and ` : ''}is back to ${unit.durability} Durability` });
+      battle.log.push({ kind: 'hit', side: unit.side, text: `${unit.name} is failing: d10 ${die}. It ${lost.length ? `lost ${lost.map((w) => w.name).join(' and ')}${how}, and ` : ''}is back to ${unit.durability} Durability` });
       continue;
     }
     const total = Array.from({ length: unit.license }, () => roll(battle, 12)).reduce((a, b) => a + b, 0);
@@ -454,8 +482,8 @@ function settle(battle, units) {
     for (const u of battle.units.filter((x) => alive(x) && distance(x.hex, unit.hex) <= battle.rules.explosionBurst)) {
       const damage = Math.max(0, total - u.explosiveRes);
       hurt(u, damage);
-      battle.log.push({ kind: damage ? 'hit' : 'miss', side: unit.side, text: `The explosion hit ${u.name} for ${damage}${alive(u) ? '' : u.side === 'player' ? ', down to 0' : ', destroyed'}` });
-      if (!alive(u) && u.side === 'player') queue.push(u);
+      battle.log.push({ kind: damage ? 'hit' : 'miss', side: unit.side, text: `The explosion hit ${u.name} for ${damage}${alive(u) ? '' : canFail(u) ? ', down to 0' : ', destroyed'}` });
+      if (!alive(u) && canFail(u)) queue.push(u);
     }
   }
 }
@@ -508,7 +536,7 @@ function resolve(battle, unit, weapon, targets, label, damageOf) {
     const evasion = unit.side === 'player' ? `${shot.evasion / 5} (${percent})` : percent;
     battle.log.push({
       kind: damage ? 'hit' : 'miss', side: unit.side,
-      text: `${label} on ${t.name}: d${shot.sides} ${total} against ${evasion}, ${hit && !damage ? `hit, but its ${STAT_NAMES[RESISTS[weapon.type]]} stopped all the damage` : hit ? `hit for ${damage}` : damage ? `evaded, but takes ${damage}` : 'missed'}${damage && !alive(t) ? (t.side === 'player' ? ', down to 0' : ', destroyed') : ''}${inflicts ? `, ${CONDITIONS[inflicts][0]}` : ''}`,
+      text: `${label} on ${t.name}: d${shot.sides} ${total} against ${evasion}, ${hit && !damage ? `hit, but its ${STAT_NAMES[RESISTS[weapon.type]]} stopped all the damage` : hit ? `hit for ${damage}` : damage ? `evaded, but takes ${damage}` : 'missed'}${damage && !alive(t) ? (canFail(t) ? ', down to 0' : ', destroyed') : ''}${inflicts ? `, ${CONDITIONS[inflicts][0]}` : ''}`,
     });
   }
   settle(battle, targets.map((x) => x.target));
@@ -619,7 +647,7 @@ const ACTIONS = {
   tactical(battle, { unit: id, index, to }) {
     const unit = ready(battle, id);
     const tactical = unit.tactical[index];
-    const problem = tacticalProblem(unit);
+    const problem = tacticalProblem(unit, tactical);
     if (problem) throw new Error(problem);
     if (!tactical) throw new Error('Choose a Tactical action');
     let result = `${unit.name} used ${tactical.name}`;
@@ -633,6 +661,13 @@ const ACTIONS = {
       for (const u of holders) u.locks = u.locks.filter((x) => x !== id);
       result += holders.length ? ` and cleared Lock On from ${holders.map((u) => u.name).join(', ')}` : ', but nothing was Locked On to it';
     }
+    if (tactical.kind === 'boost') {
+      unit[tactical.stat] += tactical.add;
+      unit.boosts.push({ stat: tactical.stat, add: tactical.add });
+      result += ` and gained ${tactical.add} ${STAT_NAMES[tactical.stat]} until its next turn`;
+    }
+    const source = unit.weapons[tactical.weapon];
+    if (source?.charges) source.charges--;
     unit.used.tactical = tactical.name;
     battle.log.push({ kind: 'tactical', side: unit.side, text: result });
   },

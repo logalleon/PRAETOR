@@ -13,7 +13,7 @@ const signed = (n) => (n > 0 ? `+${n}` : String(n));
 const percent = (x) => `${Math.round(x * 100)}%`;
 const MAPS = { small: ['Small', 11, 9], medium: ['Medium', 15, 11], large: ['Large', 21, 15] };
 const NO_ADJUST = { roll: 0, damage: 0, range: 0 };
-const STORE = 'praetor-combat-6';
+const STORE = 'praetor-combat-7';
 
 /** `ctx` gives the page's current game and builds, and its render and toast. */
 export function createCombatView(ctx) {
@@ -79,7 +79,7 @@ export function createCombatView(ctx) {
     const missing = missingStats(e);
     if (missing.length) return `<span class="over">Needs ${esc(missing.join(', '))}</span>`;
     const attacks = e.attacks.map((a) => `${esc(a.name)} ${a.damage.join(' + ')} ${esc(a.type)}, ${a.melee ? 'melee' : `range ${a.range}`}`).join('; ');
-    return `${e.draft ? 'Draft. ' : ''}Threat ${e.threat ?? 'not set'}, Durability ${e.durability}, Evasion ${e.evasion}%, Move ${e.movement}${e.flying ? ' Flying' : ''}. ${attacks}`;
+    return `${e.draft ? 'Draft. ' : ''}${e.unique ? 'Unique. ' : ''}Threat ${e.threat ?? 'not set'}, Durability ${e.durability}, Evasion ${e.evasion}%, Move ${e.movement}${e.flying ? ' Flying' : ''}. ${attacks}`;
   }
 
   function setupView() {
@@ -195,7 +195,7 @@ export function createCombatView(ctx) {
       .map((u) => ({ u, shot: previewAttack(battle, unit, mode, u, c.adjust) })).sort((a, b) => Boolean(a.shot.problem) - Boolean(b.shot.problem)) : [];
     const stats = [
       ['Durability', `${unit.durability}/${unit.maxDurability}`], ['Evasion', `${unit.evasion}%`], ['Movement', `${unit.movement}${unit.flying ? ' Flying' : ''}`],
-      ['Armor', unit.armor], ['Heat / Expl. / Elec.', `${unit.heatRes} / ${unit.explosiveRes} / ${unit.electricRes}`], ['Targeting', unit.targeting], ['Scanning', unit.scanning], ['Threat', unit.threat ?? 'Not set'], ['Overboost', unit.overboost],
+      ['Armor', `${unit.armor}${unit.boosts.some((b) => b.stat === 'armor') ? ' for now' : ''}`], ['Heat / Expl. / Elec.', `${unit.heatRes} / ${unit.explosiveRes} / ${unit.electricRes}`], ['Targeting', unit.targeting], ['Scanning', unit.scanning], ['Threat', unit.threat ?? 'Not set'], ['Overboost', unit.overboost],
     ];
     return `<div class="verdict"><h2>${esc(unit.name)}</h2><span>${player ? 'Player' : esc(battle.groups.find((g) => g.id === unit.group).name)}</span></div>
       <dl class="stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
@@ -204,7 +204,7 @@ export function createCombatView(ctx) {
         <div class="modes"><span class="label">Mobility</span><div class="chips">${action('move', unit.movement ? `Move, ${left} left` : "Can't move", mobilityProblem(unit, 'move'))}
           ${unit.overboost ? action('overboost', unit.cooldown ? `Overboost, d6 at ${unit.cooldown}` : `Overboost, up to ${unit.overboost + unit.movement}`, mobilityProblem(unit, 'overboost')) : ''}</div>
         <span class="label">Weapon Systems</span><div class="chips">${weapons || 'None'}</div>
-        <span class="label">Tactical</span><div class="chips">${action('lock', 'Lock On', tactical)}${unit.tactical.map((t, i) => `<button data-act="combat-tactical" data-id="${i}" data-key="mode-tactical-${i}" aria-pressed="${tacticalIndex(mode) === i}" title="${esc(tactical ?? t.text)}" ${tactical || (t.kind === 'disengage' && unit.conditions.immobilized) ? 'disabled' : ''}>${esc(t.name)}</button>`).join('')}</div></div>` : ''}
+        <span class="label">Tactical</span><div class="chips">${action('lock', 'Lock On', tactical)}${unit.tactical.map((t, i) => [t, i, tacticalProblem(unit, t), unit.weapons[t.weapon]]).map(([t, i, problem, source]) => `<button data-act="combat-tactical" data-id="${i}" data-key="mode-tactical-${i}" aria-pressed="${tacticalIndex(mode) === i}" title="${esc(problem ?? t.text)}" ${problem || (t.kind === 'disengage' && unit.conditions.immobilized) ? 'disabled' : ''}>${esc(t.name)}${source?.limited ? `, ${source.charges} of ${source.limited} charges` : ''}</button>`).join('')}</div></div>` : ''}
       ${locks.length ? `<p class="hint">Locked On to ${esc(locks.map((u) => u.name).join(', '))}. Targeting ${unit.targeting}.</p>` : ''}
       ${lockTargets.length ? `<p class="hint">Targeting ${unit.targeting}. ${locks.length >= unit.targeting ? 'A new lock replaces the oldest one.' : ''}</p>
         <ul class="targets">${lockTargets.map((u) => `<li><button data-act="combat-unit" data-id="${u.id}" data-key="target-${u.id}" ${unit.locks.includes(u.id) ? 'disabled' : ''}>${esc(u.name)}</button><small>${unit.locks.includes(u.id) ? 'Locked On' : ''}</small></li>`).join('')}</ul>` : ''}

@@ -19,7 +19,7 @@ Unless its style says otherwise, an enemy:
 
 *Advances relentlessly.*
 
-- **Targets:** the closest player it can get to. It passes over one behind full cover if another is in the open.
+- **Targets:** the closest player it can get to. It goes for someone in the open rather than a target behind full cover, because it won't smash into a wall.
 - **Moves:** straight at the target, by Overboost if it has one. It ignores Opportunity attacks.
 - **Actions:** move and attack. It attacks twice once it is close.
 
@@ -67,7 +67,7 @@ Unless its style says otherwise, an enemy:
 
 *A named pilot with a story.*
 
-A Unique enemy has its own paragraph instead of a list. The paragraph says what the pilot wants, how they fight, and what makes them change their mind. The GM plays it, and the simulator falls back on the closest style above.
+A Unique enemy has its own paragraph instead of a list. The paragraph says what the pilot wants, how they fight, and what makes them change their mind. Only Unique mechs can explode when they reach 0 Durability. The GM plays it, and the simulator falls back on the closest style above.
 
 > **Name, mech:** Who they are and what they want from this fight. Who they go for first, and why. The one thing they never do. What makes them retreat, surrender or lose their temper.
 > **Closest style:** Hunter
