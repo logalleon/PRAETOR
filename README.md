@@ -45,7 +45,7 @@ Most stats and prices are still proposals. These rules are open too, and the san
 - The Threat cap applies to the whole mech. You can switch it to each item under Rules.
 - "Choose one weapon" bonuses go to the weapon that gains most, and apply to each of its attacks.
 
-Damage is the most a build can deal in one turn, before armor: its two best weapons, with every attack hitting. A turn has at most two Weapon System actions. It leaves out conditional effects such as "if you haven't moved", which appear as text only.
+Damage is the most a build can deal in one turn, before armor: its two best weapons on a single target, with every attack hitting and average dice. Damage can be a number or dice, such as `"1d6"`. A turn has at most two Weapon System actions. It leaves out conditional effects such as "if you haven't moved", which appear as text only.
 
 ### Effects
 
@@ -57,11 +57,11 @@ A bonus or weapon can carry an `effects` list, which is what changes the numbers
 
 `stat` is one of `durability`, `armor`, `heatRes`, `explosiveRes`, `electricRes`, `accuracy`, `targeting`, `scanning`, `overboostEvery`, `movement`, `evasion`, `underweight` or `damage`. A `damage` effect also needs `sizes`, such as `["Light"]`. Adding `"when": "underweight"` applies it only while a slot is underweight.
 
-A bonus with `"tactical": true` costs a Tactical action in combat. A weapon or enemy attack can have `"limited": 2` for two charges, `"opportunity": 1` or `2`, and `"tags": ["Homing"]`.
+A bonus with `"tactical": true` costs a Tactical action in combat. A weapon or enemy attack can have `"limited": 2` for two charges, `"opportunity": 1` or `2`, `"spread": 2`, and `"tags": ["Homing"]`.
 
 ### Enemies
 
-Enemies are in the `enemies` list. A `null` stat is undecided, and `"draft": true` marks a proposal. `"flying": true` is only a label so far. Evasion is a percentage in steps of 5. Entries in an enemy's `tactical` list can have a `kind` the simulator understands, `disengage` or `disrupt`. Without one, using it only spends the action.
+Enemies are in the `enemies` list. A `null` stat is undecided, and `"draft": true` marks a proposal. `"flying": true` lets it cross terrain and avoid melee. Evasion is a percentage in steps of 5. Entries in an enemy's `tactical` list can have a `kind` the simulator understands, `disengage` or `disrupt`. Without one, using it only spends the action.
 
 ## Combat simulator
 
@@ -73,7 +73,7 @@ Conditional effects such as "if you haven't moved" are not applied automatically
 
 - `createBattle(game, setup)` makes a battle from builds and enemy blocks.
 - `act(battle, action)` returns the battle after one action, or throws an error that says why it isn't allowed. It never changes the battle you pass in.
-- `actionsLeft`, `moveOptions`, `overboostOptions`, `disengageOptions` and `previewAttack` tell you what a unit can do and its odds.
+- `actionsLeft`, `moveOptions`, `overboostOptions`, `disengageOptions`, `spreadOptions` and `previewAttack` tell you what a unit can do and its odds.
 
 When a move provokes an Opportunity attack, the battle stops with `battle.pending` set. Answer it with an `opportunity` or `pass` action. `pendingOffers(battle)` lists the choices.
 

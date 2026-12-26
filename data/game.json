@@ -7,7 +7,9 @@
     "combat": {
       "overboostEvery": 3,
       "lockOnBonus": 2,
-      "unarmedDamage": 1
+      "unarmedDamage": 1,
+      "partialCoverEvasion": 20,
+      "enemyScanning": 10
     },
     "licenses": [
       {
@@ -899,6 +901,23 @@
       ]
     },
     {
+      "id": "medium-weight-tactical-shotgun",
+      "name": "Medium Weight Tactical Shotgun",
+      "manufacturer": "Hylex (HAS)",
+      "size": "Medium",
+      "type": "Kinetic",
+      "range": 2,
+      "melee": false,
+      "damage": [
+        "1d6"
+      ],
+      "spread": 2,
+      "opportunity": 2,
+      "threat": 2,
+      "price": 3500,
+      "effect": ""
+    },
+    {
       "id": "harrier-homing-launcher",
       "name": "Harrier Homing Launcher",
       "manufacturer": "Hylex (HAS)",
@@ -1144,7 +1163,7 @@
       "explosiveRes": 0,
       "electricRes": 0,
       "targeting": 1,
-      "scanning": 8,
+      "scanning": null,
       "attacks": [
         {
           "name": "Heavy Rifle",

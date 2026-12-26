@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { act, actingGroup, alive, createBattle, findUnit, missingStats, moveOptions, pendingOffers, previewAttack, unitsIn } from '../sandbox/combat.js';
-import { distance, fromCell, key, reachable, toCell } from '../sandbox/hex.js';
+import { act, actingGroup, alive, createBattle, findUnit, missingStats, moveOptions, pendingOffers, previewAttack, spreadOptions, unitsIn } from '../sandbox/combat.js';
+import { distance, fromCell, key, reachable, toCell, triangles } from '../sandbox/hex.js';
 import { validateGame } from '../sandbox/engine.js';
 
 const game = JSON.parse(await readFile(new URL('../data/game.json', import.meta.url), 'utf8'));
 const builds = JSON.parse(await readFile(new URL('../data/builds.json', import.meta.url), 'utf8'));
 
 // Fixed units, so these tests keep passing while the real data is rebalanced.
-const weapon = (extra) => ({ name: 'Gun', type: 'Kinetic', range: 5, damage: [3], effect: '', tags: [], opportunity: null, limited: null, charges: null, ...extra });
+const weapon = (extra) => ({ name: 'Gun', type: 'Kinetic', range: 5, damage: [3], effect: '', tags: [], opportunity: null, spread: null, limited: null, charges: null, ...extra });
 const unit = (id, side, hex, extra = {}) => {
   const u = {
     id, name: id, group: id, side, hex, threat: 0, durability: 10, maxDurability: 10, movement: 2, evasion: 0, armor: 0, heatRes: 0,
@@ -22,7 +22,7 @@ const unit = (id, side, hex, extra = {}) => {
 const fight = (units) => {
   const ids = [...new Set(units.map((u) => u.group))];
   return {
-    map: { cols: 15, rows: 11, cover: [] }, units, groups: ids.map((id) => ({ id, name: id, side: units.find((u) => u.group === id).side, rolls: [1] })),
+    map: { cols: 15, rows: 11, cover: [], partial: [] }, units, groups: ids.map((id) => ({ id, name: id, side: units.find((u) => u.group === id).side, rolls: [1] })),
     rules: { lockOnBonus: 2 }, phase: 'fight', round: 1, order: ids, turn: 0, dice: 1, winner: null, pending: null, log: [],
   };
 };
@@ -182,7 +182,9 @@ test('moving past an Opportunity weapon lets its owner attack, once a round', ()
   assert.equal(moveTo(b, at(1, 1)).pending, null, 'only once a round');
   const dead = act(moveTo(start(1, { durability: 1 }), at(6, 1)), { type: 'opportunity', unit: 'e', weapon: 0 });
   assert.deepEqual([dead.phase, dead.winner, dead.pending], ['over', 'enemy', null]);
-  assert.ok(moveTo(start(2), at(2, 1)).pending, 'Opportunity 2 also covers the approach');
+  assert.equal(moveTo(start(2), at(2, 1)).pending, null, 'closing in is safe, even with Opportunity 2');
+  b = moveTo(start(2), at(6, 1));
+  assert.ok(b.pending, 'moving away is not');
 });
 
 test('Disengage and a safe route avoid Opportunity attacks', () => {
@@ -192,6 +194,64 @@ test('Disengage and a safe route avoid Opportunity attacks', () => {
   ]);
   assert.ok(moveOptions(b, b.units[0]).get(key(at(5, 1))).risk > 0);
   assert.equal(act(b, { type: 'tactical', unit: 'p', index: 0, to: at(5, 1) }).pending, null);
+});
+
+test('partial cover adds 20% Evasion against ranged attacks', () => {
+  const b = fight([unit('p', 'player', at(1, 2), { evasion: 30, weapons: [weapon({ range: 9 }), weapon({ range: 9, melee: true })] }), unit('e', 'enemy', at(6, 2), { evasion: 10, weapons: [weapon({ range: 9 })] })]);
+  b.rules.partialCoverEvasion = 20;
+  const chance = (from, to, w = 0) => previewAttack(b, findUnit(b, from), w, findUnit(b, to)).chance;
+  assert.equal(chance('p', 'e'), 0.9);
+  b.map.partial = [key(at(5, 2))];
+  assert.equal(chance('p', 'e'), 0.7);
+  assert.equal(chance('p', 'e', 1), 0.9, 'melee ignores it');
+  assert.equal(chance('e', 'p'), 0.7, 'it is not in front of the player');
+  b.map.partial = [key(at(1, 2))];
+  assert.equal(chance('e', 'p'), 0.5, 'standing in it counts');
+});
+
+test('fliers cross full cover without stopping on it, and melee cannot reach them', () => {
+  const b = fight([unit('p', 'player', at(1, 2), { movement: 3, flying: true }), unit('e', 'enemy', at(1, 3), { weapons: [weapon({ melee: true, range: 1, opportunity: 1 }), weapon()] })]);
+  b.map.cover = Array.from({ length: 11 }, (_, r) => key(at(2, r)));
+  const reach = () => moveOptions(b, b.units[0]);
+  assert.ok(reach().has(key(at(3, 2))));
+  assert.ok(!reach().has(key(at(2, 2))));
+  assert.equal(moveTo(b, at(3, 2)).pending, null, 'no melee Opportunity either');
+  assert.match(previewAttack(b, b.units[1], 0, b.units[0]).problem, /flying/);
+  assert.equal(previewAttack(b, b.units[1], 1, b.units[0]).problem, null);
+  b.units[0].flying = false;
+  assert.ok(!reach().has(key(at(3, 2))));
+});
+
+test('Spread hits a triangle with one damage roll and an attack roll each', () => {
+  for (const t of triangles(at(5, 5), 2)) {
+    assert.deepEqual(t.map((h) => distance(at(5, 5), h)).sort(), [1, 2, 2]);
+    assert.equal(distance(t[1], t[2]), 1, 'three touching hexes');
+  }
+  const [near, a, z] = triangles(at(5, 5), 2)[0];
+  const foe = (id, hex) => unit(id, 'enemy', hex, { group: 'es' });
+  const shotgun = weapon({ range: 2, spread: 2, damage: ['1d6'] });
+  const start = (dice) => ({ ...fight([unit('p', 'player', at(5, 5), { weapons: [shotgun] }), foe('e', near), foe('f', a), foe('g', z), foe('far', at(12, 5))]), dice });
+  const b = start(1);
+  assert.equal(spreadOptions(b, b.units[0], 0)[0].length, 3);
+  const seen = new Set();
+  for (let dice = 1; dice <= 60; dice++) {
+    const after = attack(start(dice));
+    const lost = after.units.slice(1).map((u) => 10 - u.durability);
+    assert.equal(lost[3], 0);
+    assert.deepEqual(lost.slice(0, 3), Array(3).fill(lost[0]), 'Evasion 0, so all are hit for the same roll');
+    assert.equal(after.units[0].used.weapons, 1);
+    seen.add(lost[0]);
+  }
+  assert.deepEqual([...seen].sort(), [1, 2, 3, 4, 5, 6]);
+  assert.throws(() => attack(start(1), 0, 'far'), /away/);
+});
+
+test('an enemy without a Scanning value gets the default', () => {
+  const g = structuredClone(game);
+  g.rules.combat.enemyScanning = 10;
+  g.enemies[0].scanning = null;
+  const b = createBattle(g, { players: [builds[0]], blocks: [{ name: 'A', enemies: [g.enemies[0].id] }] });
+  assert.equal(b.units[1].scanning, 10);
 });
 
 test('a block acts together in any order, and only on its own turn', () => {

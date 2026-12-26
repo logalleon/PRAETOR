@@ -71,13 +71,16 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 - **Disrupt:** clears Lock On. Both sides can have it, but typically only higher-Threat enemies do.
 - **Disengage:** move 2 without triggering Opportunity weapons. Seen so far on the Light Mars-Model UCAM.
 
-## Scanning, Homing and Cover
+## Scanning, Homing, Cover and Flying
 
 *2026-12-26*
 
 - **Scanning X** is a Head stat. The unit picks up enemies within X hexes, even ones it can't see.
 - **Homing** weapons can fire at any enemy that has been picked up and is in range, seen or not. A unit can pick up an enemy, move toward it, then fire.
-- Homing can't hit an enemy **behind Cover**.
+- Homing can't hit an enemy **behind full Cover**.
+- **Partial cover** gives +20% Evasion.
+- Enemies have **Scanning 10** unless their stat block says otherwise.
+- **Fliers** can pass over terrain, and melee can't hit them.
 - Homing can be fired **from Cover**, as long as the path the shot flies isn't longer than its range.
 
 ## Opportunity
@@ -85,8 +88,22 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 *2026-12-26*
 
 - Weapons such as shotguns and melee weapons have **Opportunity 1** or **Opportunity 2**. The number is how close an enemy has to be to trigger it.
-- When an enemy moves past a unit with such a weapon, that unit may attack it.
+- When an enemy moves past a unit with such a weapon, that unit may attack it. Only **moving away** triggers it.
 - Like attacks of opportunity in D&D, this can happen only once each round.
+
+## Spread
+
+*2026-12-26*
+
+- A **Spread** weapon hits a triangle in front of it. Spread 2 covers three hexes, so up to three enemies.
+- Roll once for damage, and roll separately against each enemy's Evasion.
+
+> **HAS Medium Weight Tactical Shotgun**
+> Size: Medium
+> Range: 2
+> Spread: 2
+> Opportunity: 2
+> Damage: 1d6 Kinetic
 
 ## Conditions
 
@@ -166,26 +183,27 @@ Each of these is easy to change. They are not Logan's decisions yet.
 
 ### Cover and sight
 
-9. **Cover is a whole hex.** It blocks movement and line of sight. Units don't block sight.
-10. **Weapons without Homing need line of sight.** Sight has no range limit.
-11. **"Behind Cover" means cover is right next to the target**, on the side facing the attacker. Cover further away only hides the target, and Homing can fly around that.
-12. **Units block movement**, friend or foe.
+9. **Full cover** is a whole hex that blocks movement and line of sight. Weapons without Homing need line of sight, so full cover stops them too. *Waiting for Logan to confirm that part.* Units don't block sight, and sight has no range limit.
+10. **"Behind" cover means it is right next to the target**, on the side facing the attacker. Full cover further away only hides the target, and Homing can fly around that.
+11. **Partial cover can be walked through.** It helps a unit standing in it or right behind it, against ranged attacks from both sides, Homing included. It doesn't help against melee.
+12. **Units block movement**, friend or foe, for fliers too. Fliers can cross full cover but can't stop on it.
 
-### Opportunity
+### Opportunity and Spread
 
-13. **It triggers when an enemy steps off a hex within the weapon's Opportunity number.** Arriving and stopping there is safe. The attack comes before that step.
-14. **Each unit gets one per round**, whatever weapons it has. It is optional, doesn't use up the unit's own turn, and makes a single attack.
+13. **"Moving away" means a step that starts within the weapon's Opportunity number and ends further from its owner.** Circling at the same distance is safe. The attack comes before the step.
+14. **Each unit gets one Opportunity attack per round**, whatever weapons it has. It is optional, doesn't use up the unit's own turn, and makes a single attack. A Spread weapon still hits its whole triangle.
 15. **Overboost triggers it. Disengage and GM moves don't.**
 16. **Moves take the shortest route**, and the safest of the shortest ones.
+17. **A Spread triangle can point any way**, with its first hex next to the attacker. It never hits the attacker's own side. Cover is checked for each target.
 
 ### Stats
 
-17. **Enemies have a Targeting value too**, 1 unless their stat block says otherwise. Player Heads have proposed Targeting and Scanning values.
-18. **An enemy with no Scanning value only knows about what it can see.**
-19. **Every Praetor has an unarmed attack** for 1 kinetic damage at range 1, without Opportunity. Enemies don't have one unless it is listed.
-20. **All melee weapons have Opportunity 1.** The Harrier Homing Launcher is the only player weapon with Homing.
-21. **Four proposed Role bonuses are marked Tactical:** Shared telemetry, Soft jam, Lead the way and Anchor line.
-22. **Damage:** Armor reduces kinetic hits, and each resistance reduces its own type. A hit always deals at least 1.
-23. **Destroyed at 0 Durability.** The fight ends when one side has nobody left.
-24. **Fair on paper** means equal total Threat and a number of units within one of each other. This fits both of Logan's examples for a party of four.
-25. **The Light Mars-Model UCAM is Threat 0**, like the UCAMs in the first example.
+18. **Enemies have a Targeting value too**, 1 unless their stat block says otherwise. Player Heads have proposed Targeting and Scanning values.
+19. **The Medium Weight Tactical Shotgun has Threat 2 and costs $3,500**, from the price formula. Logan gave neither.
+20. **Every Praetor has an unarmed attack** for 1 kinetic damage at range 1, without Opportunity. Enemies don't have one unless it is listed.
+21. **All melee weapons have Opportunity 1.** The Harrier Homing Launcher is the only player weapon with Homing.
+22. **Four proposed Role bonuses are marked Tactical:** Shared telemetry, Soft jam, Lead the way and Anchor line.
+23. **Damage:** Armor reduces kinetic hits, and each resistance reduces its own type. A hit always deals at least 1.
+24. **Destroyed at 0 Durability.** The fight ends when one side has nobody left.
+25. **Fair on paper** means equal total Threat and a number of units within one of each other. This fits both of Logan's examples for a party of four.
+26. **The Light Mars-Model UCAM is Threat 0**, like the UCAMs in the first example.

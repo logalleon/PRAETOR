@@ -5,10 +5,10 @@
 // of the battle, which makes a fight repeatable from its seed. A person, or
 // later the enemy logic, plays by choosing actions.
 
-import { ACTIONS_PER_TURN, assemble } from './engine.js';
-import { distance, fromCell, key, linesBetween, onMap, reachable, sameHex, straightLines } from './hex.js';
+import { ACTIONS_PER_TURN, assemble, parseDamage } from './engine.js';
+import { distance, fromCell, key, linesBetween, onMap, reachable, sameHex, straightLines, triangles } from './hex.js';
 
-export const COMBAT_RULES = { lockOnBonus: 2, unarmedDamage: 1 };
+export const COMBAT_RULES = { lockOnBonus: 2, unarmedDamage: 1, partialCoverEvasion: 20, enemyScanning: 10 };
 export const CONDITIONS = {
   stunned: ['Stunned', 'no actions'],
   immobilized: ['Immobilized', "can't move"],
@@ -28,8 +28,13 @@ export const findUnit = (battle, id) => battle.units.find((u) => u.id === id);
 export const alive = (unit) => unit.durability > 0;
 export const actingGroup = (battle) => (battle.phase === 'fight' ? battle.groups.find((g) => g.id === battle.order[battle.turn]) : null);
 export const unitsIn = (battle, group) => battle.units.filter((u) => u.group === group.id);
-/** Hexes a unit can't enter: cover, and other units. */
-const occupied = (battle, except) => new Set([...battle.map.cover, ...battle.units.filter((u) => alive(u) && u.id !== except.id).map((u) => key(u.hex))]);
+const others = (battle, unit) => battle.units.filter((u) => alive(u) && u.id !== unit.id).map((u) => key(u.hex));
+/** Hexes a unit can't stand on: full cover, and other units. */
+const occupied = (battle, unit) => new Set([...battle.map.cover, ...others(battle, unit)]);
+/** What gets in a unit's way, as { blocked, over }. Fliers cross terrain, but can't stop on full cover. */
+const inTheWay = (battle, unit) => (unit.flying
+  ? { blocked: new Set(others(battle, unit)), over: new Set(battle.map.cover) }
+  : { blocked: occupied(battle, unit), over: new Set() });
 
 /** What an enemy still needs before it can fight. Empty when it is ready. Threat may stay undecided. */
 export function missingStats(enemy) {
@@ -71,25 +76,34 @@ export function tacticalProblem(unit) {
 /** Where a unit can move now: a Map of hex key to { hex, cost }. */
 export function moveOptions(battle, unit) {
   if (mobilityProblem(unit, 'move')) return new Map();
-  return reachable(battle.map, unit.hex, unit.movement - unit.moved, occupied(battle, unit), riskFor(battle, unit));
+  const { blocked, over } = inTheWay(battle, unit);
+  return reachable(battle.map, unit.hex, unit.movement - unit.moved, blocked, riskFor(battle, unit), over);
 }
 
 /** Overboost covers its own distance plus Movement, in one straight line. */
 export function overboostOptions(battle, unit) {
   if (mobilityProblem(unit, 'overboost')) return new Map();
-  return straightLines(battle.map, unit.hex, unit.overboost + unit.movement, occupied(battle, unit), riskFor(battle, unit));
+  const { blocked, over } = inTheWay(battle, unit);
+  return straightLines(battle.map, unit.hex, unit.overboost + unit.movement, blocked, riskFor(battle, unit), over);
 }
 
 export function disengageOptions(battle, unit, tactical) {
   if (tacticalProblem(unit) || unit.conditions.immobilized) return new Map();
-  return reachable(battle.map, unit.hex, tactical.distance, occupied(battle, unit));
+  const { blocked, over } = inTheWay(battle, unit);
+  return reachable(battle.map, unit.hex, tactical.distance, blocked, undefined, over);
 }
 
-/** Cover blocks the line between two hexes only if it blocks both ways the line can lean. */
+/** Full cover blocks the line between two hexes only if it blocks both ways the line can lean. */
 export const canSee = (battle, from, to) => linesBetween(from, to).some((line) => !line.some((h) => battle.map.cover.includes(key(h))));
 
-/** Is cover right in front of `to`, on the side facing `from`? */
+/** Is full cover right in front of `to`, on the side facing `from`? */
 export const inCover = (battle, from, to) => linesBetween(from, to).every((line) => line.length && battle.map.cover.includes(key(line.at(-1))));
+
+/** Partial cover helps a unit standing in it, or with it right in front on the side facing `from`. */
+export function inPartialCover(battle, from, to) {
+  const { cover, partial } = battle.map;
+  return partial.includes(key(to)) || linesBetween(from, to).every((line) => line.length && [...cover, ...partial].includes(key(line.at(-1))));
+}
 
 /** A unit knows about enemies it can see, and any within its Scanning range. */
 export const detects = (battle, unit, target) => canSee(battle, unit.hex, target.hex) || distance(unit.hex, target.hex) <= unit.scanning;
@@ -97,17 +111,18 @@ export const detects = (battle, unit, target) => canSee(battle, unit.hex, target
 const isJammed = (unit, weapon) => Boolean(unit.conditions.jammed) && !(weapon.melee && weapon.type === 'Kinetic');
 
 /**
- * The Opportunity attacks others can make as `mover` steps off `hex`: a list of
- * { unit, weapon } with the weapon's index. Each unit gets one per round.
+ * The Opportunity attacks others can make as `mover` steps from one hex to the
+ * next: a list of { unit, weapon } with the weapon's index. It takes a step that
+ * starts close enough and moves away. Each unit gets one per round.
  */
-export function opportunities(battle, mover, hex = mover.hex) {
-  const target = { ...mover, hex };
+export function opportunities(battle, mover, from, to) {
+  const target = { ...mover, hex: from };
   return battle.units.filter((u) => u.side !== mover.side && alive(u) && u.reacted !== battle.round).flatMap((u) => u.weapons
     .map((w, i) => ({ unit: u.id, weapon: i, w }))
-    .filter(({ w, weapon }) => w.opportunity && distance(u.hex, hex) <= w.opportunity && !previewAttack(battle, u, weapon, target, {}, true).problem)
+    .filter(({ w, weapon }) => w.opportunity && distance(u.hex, from) <= w.opportunity && distance(u.hex, to) > distance(u.hex, from) && !previewAttack(battle, u, weapon, target, {}, true).problem)
     .map(({ unit, weapon }) => ({ unit, weapon })));
 }
-const riskFor = (battle, unit) => (hex) => new Set(opportunities(battle, unit, hex).map((o) => o.unit)).size;
+const riskFor = (battle, unit) => (from, to) => new Set(opportunities(battle, unit, from, to).map((o) => o.unit)).size;
 
 /** The enemies a unit is Locked On to, oldest first. */
 export const lockedOn = (battle, unit) => unit.locks.map((id) => findUnit(battle, id)).filter(alive);
@@ -127,14 +142,19 @@ export function previewAttack(battle, unit, weaponIndex, target, adjust = {}, re
   // Accuracy points are 5% each, which is 1 on a d20 or 5 on a d100.
   const points = unit.accuracy + (unit.locks.includes(target.id) ? battle.rules.lockOnBonus : 0);
   const accuracy = points * (player ? 1 : 5) + bonus;
-  const needed = (player ? target.evasion / 5 : target.evasion) - accuracy;
+  const partial = !weapon.melee && inPartialCover(battle, unit.hex, target.hex);
+  const evasion = target.evasion + (partial ? battle.rules.partialCoverEvasion : 0);
+  const needed = (player ? evasion / 5 : evasion) - accuracy;
   const range = weapon.range + reach;
   const homing = weapon.tags.includes('Homing');
   // A Homing shot flies around cover, so its range is the length of that path.
   const direct = distance(unit.hex, target.hex);
   const away = homing && direct && direct <= range && battle.map.cover.length
     ? reachable(battle.map, unit.hex, range, new Set(battle.map.cover)).get(key(target.hex))?.cost ?? Infinity : direct;
-  const base = weapon.damage[reaction ? 0 : Math.min(unit.fired[weaponIndex], weapon.damage.length - 1)] ?? 0;
+  const spec = weapon.damage[reaction ? 0 : Math.min(unit.fired[weaponIndex], weapon.damage.length - 1)] ?? 0;
+  const { dice, sides: faces, add } = parseDamage(spec);
+  const change = extra - (target[RESISTS[weapon.type]] ?? 0);
+  const [low, high] = [dice, dice * faces].map((n) => Math.max(1, n + add + change));
   let problem = null;
   if (unit.conditions.stunned) problem = `${unit.name} is Stunned`;
   else if (isJammed(unit, weapon)) problem = `${unit.name} is Jammed, so it can only use kinetic melee weapons`;
@@ -144,16 +164,31 @@ export function previewAttack(battle, unit, weaponIndex, target, adjust = {}, re
   else if ((reaction || unit.fired[weaponIndex] === 0) && weapon.charges === 0) problem = `${weapon.name} is out of charges`;
   else if (target.side === unit.side) problem = `${target.name} is on the same side`;
   else if (!alive(target)) problem = `${target.name} is already destroyed`;
+  else if (weapon.melee && target.flying) problem = `${target.name} is flying, out of melee reach`;
   else if (homing && !detects(battle, unit, target)) problem = `${unit.name} hasn't picked up ${target.name}`;
   else if (homing && inCover(battle, unit.hex, target.hex)) problem = `${target.name} is behind cover`;
   else if (!homing && direct <= range && !canSee(battle, unit.hex, target.hex)) problem = `${unit.name} can't see ${target.name}`;
   else if (away === Infinity) problem = `${weapon.name} can't reach ${target.name} around the cover`;
   else if (away > range) problem = `${target.name} is ${plural(away, 'hex')} away, and ${weapon.name} reaches ${range}`;
   return {
-    problem, sides, accuracy, needed,
+    problem, sides, accuracy, evasion, partial, needed, spec, change,
     chance: Math.min(1, Math.max(0, (sides - needed) / sides)),
-    damage: Math.max(1, base + extra - (target[RESISTS[weapon.type]] ?? 0)),
+    damage: low === high ? low : `${low} to ${high}`,
   };
+}
+
+/**
+ * The ways to aim a Spread weapon: a list of [{ target, shot }, ...] groups that
+ * one attack can hit, best first. Aims that only hit part of another are left out.
+ */
+export function spreadOptions(battle, unit, weaponIndex, adjust = {}, reaction = false) {
+  const { spread } = unit.weapons[weaponIndex];
+  const foes = battle.units.filter((u) => u.side !== unit.side)
+    .map((target) => ({ target, shot: previewAttack(battle, unit, weaponIndex, target, adjust, reaction) })).filter((x) => !x.shot.problem);
+  const odds = (group) => group.reduce((n, x) => n + x.shot.chance, 0);
+  const groups = triangles(unit.hex, spread).map((hexes) => foes.filter((x) => hexes.some((h) => sameHex(h, x.target.hex))))
+    .filter((g) => g.length).sort((a, b) => b.length - a.length || odds(b) - odds(a));
+  return groups.filter((g, i) => !groups.slice(0, i).some((bigger) => g.every((x) => bigger.includes(x))));
 }
 
 // ---------------------------------------------------------------- setting up
@@ -164,7 +199,7 @@ function makeUnit(stats, extra) {
   return {
     ...Object.fromEntries(pick.map((k) => [k, stats[k]])),
     maxDurability: stats.durability,
-    flying: Boolean(stats.flying), // shown, but it has no rules yet
+    flying: Boolean(stats.flying), // crosses terrain, and melee can't reach it
     accuracy: stats.accuracy ?? 0,
     overboost: stats.overboost ?? 0,
     overboostEvery: stats.overboostEvery ?? 3,
@@ -175,8 +210,8 @@ function makeUnit(stats, extra) {
     locks: [],
     conditions: {},
     tactical: structuredClone(stats.tactical ?? []),
-    weapons: weapons.map(({ name, type, range, melee, damage, effect, tags, limited, opportunity }) => ({
-      name, type, range, melee: Boolean(melee), damage: [...damage], effect: effect ?? '', tags: tags ?? [], opportunity: opportunity ?? null, limited: limited ?? null, charges: limited ?? null,
+    weapons: weapons.map(({ name, type, range, melee, damage, effect, tags, limited, opportunity, spread }) => ({
+      name, type, range, melee: Boolean(melee), damage: [...damage], effect: effect ?? '', tags: tags ?? [], opportunity: opportunity ?? null, spread: spread ?? null, limited: limited ?? null, charges: limited ?? null,
     })),
     ...extra,
     ...freshTurn({ weapons }),
@@ -216,7 +251,7 @@ export function createBattle(game, { players, blocks, cols = 15, rows = 11, seed
       if (!enemy) throw new Error(`Unknown enemy: ${id}`);
       const missing = missingStats(enemy);
       if (missing.length) throw new Error(`${enemy.name} still needs: ${missing.join(', ')}`);
-      units.push(makeUnit(enemy, { id: `enemy-${units.length + 1}`, group, side: 'enemy', notes: [] }));
+      units.push(makeUnit({ ...enemy, scanning: enemy.scanning ?? rules.enemyScanning }, { id: `enemy-${units.length + 1}`, group, side: 'enemy', notes: [] }));
     }
   }
 
@@ -231,7 +266,7 @@ export function createBattle(game, { players, blocks, cols = 15, rows = 11, seed
   for (const g of groups.filter((x) => x.side === 'player')) g.name = units.find((u) => u.group === g.id).name;
 
   // Line each side up on its own edge, spread over the rows.
-  const map = { cols, rows, cover: [] }; // cover is a list of hex keys
+  const map = { cols, rows, cover: [], partial: [] }; // lists of hex keys: full and partial cover
   for (const side of ['player', 'enemy']) {
     const team = units.filter((u) => u.side === side);
     if (team.length > Math.floor(cols / 3) * rows) throw new Error('The map is too small for this many units');
@@ -306,7 +341,7 @@ function walk(battle, { unit: id, path, verb, passed }) {
   const left = [...path];
   battle.pending = null;
   while (left.length && !unit.conditions.stunned && !unit.conditions.immobilized) {
-    if (opportunities(battle, unit).some((o) => !passed.includes(o.unit))) {
+    if (opportunities(battle, unit, unit.hex, left[0]).some((o) => !passed.includes(o.unit))) {
       battle.pending = { unit: id, path: left, verb, passed };
       break;
     }
@@ -320,32 +355,57 @@ function walk(battle, { unit: id, path, verb, passed }) {
 /** The Opportunity attacks waiting for an answer, as { unit, weapon }. */
 export function pendingOffers(battle) {
   if (!battle.pending) return [];
-  return opportunities(battle, findUnit(battle, battle.pending.unit)).filter((o) => !battle.pending.passed.includes(o.unit));
+  return opportunities(battle, findUnit(battle, battle.pending.unit), findUnit(battle, battle.pending.unit).hex, battle.pending.path[0]).filter((o) => !battle.pending.passed.includes(o.unit));
 }
 
-/** Roll an attack that previewAttack allows, and apply it. */
-function strike(battle, unit, weapon, target, shot, label = '') {
-  const die = roll(battle, shot.sides);
-  const hit = die > shot.needed;
-  if (hit) target.durability = Math.max(0, target.durability - shot.damage);
-  const total = shot.accuracy ? `${die} ${shot.accuracy < 0 ? '-' : '+'} ${Math.abs(shot.accuracy)} = ${die + shot.accuracy}` : die;
-  const evasion = unit.side === 'player' ? `${target.evasion / 5} (Evasion ${target.evasion}%)` : `Evasion ${target.evasion}%`;
-  const result = hit ? `hit for ${shot.damage}${alive(target) ? '' : ', destroyed'}` : 'missed';
-  battle.log.push({
-    kind: hit ? 'hit' : 'miss', side: unit.side,
-    text: `${label}${unit.name} used ${unit.weapons[weapon].name} on ${target.name}: d${shot.sides} ${total} against ${evasion}, ${result}`,
-  });
+/**
+ * Attack with one weapon. A Spread weapon hits everyone in its triangle: one
+ * damage roll for all of them, and an attack roll for each. `group` names the
+ * enemies to aim at, and otherwise it takes the best aim that includes the target.
+ */
+function strike(battle, unit, weaponIndex, target, { adjust, group, reaction = false } = {}) {
+  const weapon = unit.weapons[weaponIndex];
+  const main = previewAttack(battle, unit, weaponIndex, target, adjust, reaction);
+  if (main.problem) throw new Error(main.problem);
+  let targets = [{ target, shot: main }];
+  if (weapon.spread) {
+    const aims = spreadOptions(battle, unit, weaponIndex, adjust, reaction).filter((g) => g.some((x) => x.target.id === target.id));
+    targets = aims.find((g) => group && g.length === group.length && g.every((x) => group.includes(x.target.id))) ?? aims[0];
+    if (!targets) throw new Error(`${target.name} isn't in the spread`);
+  }
+  const { dice, sides, add } = parseDamage(main.spec);
+  const rolls = Array.from({ length: dice }, () => roll(battle, sides));
+  const base = rolls.reduce((x, y) => x + y, add);
+  const label = `${reaction ? 'Opportunity: ' : ''}${unit.name} used ${weapon.name}`;
+  if (dice) battle.log.push({ kind: 'roll', side: unit.side, text: `${label} and rolled ${base} for damage (${main.spec})` });
+  for (const { target: t, shot } of targets) {
+    const die = roll(battle, shot.sides);
+    const hit = die > shot.needed;
+    const damage = Math.max(1, base + shot.change);
+    if (hit) t.durability = Math.max(0, t.durability - damage);
+    const total = shot.accuracy ? `${die} ${shot.accuracy < 0 ? '-' : '+'} ${Math.abs(shot.accuracy)} = ${die + shot.accuracy}` : die;
+    const percent = `Evasion ${shot.evasion}%${shot.partial ? ' with partial cover' : ''}`;
+    const evasion = unit.side === 'player' ? `${shot.evasion / 5} (${percent})` : percent;
+    battle.log.push({
+      kind: hit ? 'hit' : 'miss', side: unit.side,
+      text: `${label} on ${t.name}: d${shot.sides} ${total} against ${evasion}, ${hit ? `hit for ${damage}${alive(t) ? '' : ', destroyed'}` : 'missed'}`,
+    });
+  }
 }
 
 const ACTIONS = {
-  /** While placing units: put cover on a hex, or take it off. */
+  /** While placing units: change a hex from open to full cover, to partial cover, and back. */
   cover(battle, { hex }) {
     if (battle.phase !== 'deploy') throw new Error('Place cover before the fight starts');
-    const { cover } = battle.map;
+    const { cover, partial } = battle.map;
+    const k = key(hex);
     if (!onMap(battle.map, hex)) throw new Error('That hex is off the map');
-    if (cover.includes(key(hex))) battle.map.cover = cover.filter((k) => k !== key(hex));
+    if (cover.includes(k)) {
+      battle.map.cover = cover.filter((x) => x !== k);
+      partial.push(k);
+    } else if (partial.includes(k)) battle.map.partial = partial.filter((x) => x !== k);
     else if (battle.units.some((u) => sameHex(u.hex, hex))) throw new Error('A unit is standing there');
-    else cover.push(key(hex));
+    else cover.push(k);
   },
 
   /** While placing units: replace all cover with a random spread between the two sides. */
@@ -357,7 +417,9 @@ const ACTIONS = {
       const hex = fromCell(2 + roll(battle, cols - 4) - 1, roll(battle, rows) - 1);
       if (!battle.units.some((u) => sameHex(u.hex, hex))) cover.add(key(hex));
     }
-    battle.map.cover = [...cover];
+    // Every other piece is partial cover.
+    battle.map.cover = [...cover].filter((_, i) => i % 2 === 0);
+    battle.map.partial = [...cover].filter((_, i) => i % 2 === 1);
   },
 
   /** Answer an Opportunity: attack the moving unit. */
@@ -366,7 +428,7 @@ const ACTIONS = {
     if (!pendingOffers(battle).some((o) => o.unit === id && o.weapon === weapon)) throw new Error("That unit can't make an Opportunity attack now");
     const unit = findUnit(battle, id);
     const target = findUnit(battle, pending.unit);
-    strike(battle, unit, weapon, target, previewAttack(battle, unit, weapon, target, {}, true), 'Opportunity: ');
+    strike(battle, unit, weapon, target, { reaction: true });
     unit.reacted = battle.round;
     if (unit.weapons[weapon].charges !== null) unit.weapons[weapon].charges--;
     if (alive(target)) walk(battle, pending);
@@ -454,13 +516,11 @@ const ACTIONS = {
     battle.log.push({ kind: 'tactical', side: unit.side, text: result });
   },
 
-  attack(battle, { unit: id, weapon, target: targetId, adjust }) {
+  attack(battle, { unit: id, weapon, target: targetId, adjust, group }) {
     const unit = ready(battle, id);
     const target = findUnit(battle, targetId);
     if (!unit.weapons[weapon] || !target) throw new Error('Choose a weapon and a target');
-    const shot = previewAttack(battle, unit, weapon, target, adjust);
-    if (shot.problem) throw new Error(shot.problem);
-    strike(battle, unit, weapon, target, shot);
+    strike(battle, unit, weapon, target, { adjust, group });
     const used = unit.weapons[weapon];
     if (unit.fired[weapon] === 0) { // a weapon's extra attacks are part of the same action
       unit.used.weapons++;

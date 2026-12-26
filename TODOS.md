@@ -6,9 +6,9 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 
 ### Combat rules
 
-- [ ] **What does Flying do?** Can it pass over units and terrain, and can melee weapons reach it? The simulator shows it but moves the drone like any other unit.
-- [ ] When exactly does Opportunity trigger? The simulator uses stepping off a hex that is close enough, so charging in and stopping is safe.
-- [ ] What does Cover do against weapons without Homing? The simulator blocks them completely. The alternative is an Evasion bonus.
+- [ ] **Does full cover block every weapon, or only Homing?** The simulator blocks every weapon.
+- [ ] Can fliers pass over other units, or only terrain? Only terrain for now.
+- [ ] Does partial cover help against Homing? It does for now.
 - [ ] Is Disrupt only for locks on yourself, or can it protect an ally?
 - [ ] How long do Stunned, Immobilized and Jammed last, and what causes them?
 - [ ] What damage does an unarmed attack do?
@@ -22,8 +22,7 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 - [ ] Confirm the Light Mars-Model UCAM's Threat (0 for now).
 - [ ] React to the two draft enemies: Heavy Vulcan-Model UCAM and Mercury-Model Disruptor UCAM.
 - [ ] React to the proposed Targeting and Scanning values on Heads.
-- [ ] What Scanning do the Light Kinetic Cannon and Aerial Assault Drone have?
-- [ ] Add a shotgun. The catalog has none, so nothing has Opportunity 2 yet.
+- [ ] What are the shotgun's Threat and price? Threat 2 and $3,500 for now.
 - [ ] Should the Sparrow Micro-Missiles and Swarm Rack be Homing? Only the Harrier is.
 - [ ] Which player weapons should be Limited, and which frames shorten the Overboost cooldown, Disrupt or Resupply? None do yet.
 - [ ] Which player Cores have Electric Resistance, and which weapons deal electric damage? None do yet.
@@ -37,7 +36,7 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 - [x] Both sides controlled by hand
 - [x] Two-action turns, Overboost cooldown, Lock On, Disrupt, Disengage, Limited weapons and conditions
 - [x] Cover, line of sight, Scanning, Homing and Opportunity
-- [ ] Flying, once its rules are decided
+- [x] Partial cover, Flying, Spread and dice damage
 - [ ] Structured versions of conditional effects, such as "if you haven't moved" or "the target is Jammed". For now you apply them with the attack adjustments and the GM controls.
 - [ ] Enemy logic, once Logan writes the rules for it
 - [ ] More terrain, once its rules are decided

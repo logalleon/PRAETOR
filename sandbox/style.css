@@ -141,7 +141,10 @@ button:disabled { opacity: .5; cursor: default; }
 .hex.place { fill: var(--hex); }
 .hex.open:hover { fill: color-mix(in srgb, var(--ink) 30%, var(--hex)); }
 .hex.wall { fill: var(--dim); }
-.hex.open.cover:not(.wall) { fill: var(--hex); }
+.hex.partial { fill: color-mix(in srgb, var(--dim) 35%, var(--hex)); stroke: var(--dim); stroke-dasharray: 5 3; }
+.hex.partial.open:not(.cover) { fill: color-mix(in srgb, var(--dim) 45%, color-mix(in srgb, var(--player) 35%, var(--hex))); }
+.hex.partial.risky { fill: url(#risk); }
+.hex.open.cover:not(.wall, .partial) { fill: var(--hex); }
 .hex.risky { fill: url(#risk); }
 #risk rect { fill: color-mix(in srgb, var(--player) 24%, var(--hex)); }
 #risk path { stroke: var(--enemy); stroke-width: 4; opacity: .55; }
@@ -169,6 +172,8 @@ button:disabled { opacity: .5; cursor: default; }
 .token .lock { fill: none; stroke: var(--accent); stroke-width: 2.5; pointer-events: none; }
 .token .condition { fill: var(--bad); }
 .targets li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.targets button { white-space: normal; text-align: left; }
+.targets small { flex: 0 1 50%; text-align: right; }
 .adjust { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 12px; }
 .adjust .label { flex-basis: 100%; margin: 0; }
 .adjust button[aria-pressed=true] { background: var(--ink); color: var(--bg); }

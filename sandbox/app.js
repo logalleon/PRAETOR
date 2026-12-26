@@ -1,6 +1,6 @@
 import {
   ROLES, SIZES, PART_TYPES, DAMAGE_TYPES,
-  assemble, findEnemy, findPart, findWeapon, formulaPrice, mountedWeapons, weaponFits, validateGame,
+  assemble, findEnemy, parseDamage, findPart, findWeapon, formulaPrice, mountedWeapons, weaponFits, validateGame,
 } from './engine.js';
 import { createCombatView } from './combat-view.js';
 
@@ -16,16 +16,16 @@ const LABELS = {
   name: 'Name', manufacturer: 'Manufacturer', role: 'Role', capacity: 'Capacity', draw: 'Draw', durability: 'Durability',
   armor: 'Armor', heatRes: 'Heat Res', explosiveRes: 'Expl. Res', electricRes: 'Elec. Res', overboostMax: 'Overboost max', movement: 'Movement',
   evasion: 'Evasion %', slots: 'Slots', threat: 'Threat', price: 'Price $', size: 'Size', type: 'Type', range: 'Range', damage: 'Damage',
-  targeting: 'Targeting', scanning: 'Scanning', opportunity: 'Opportunity', limited: 'Limited', tags: 'Tags',
+  targeting: 'Targeting', scanning: 'Scanning', opportunity: 'Opportunity', spread: 'Spread', limited: 'Limited', tags: 'Tags',
 };
 const FIELDS = {
   core: ['capacity', 'durability', 'armor', 'heatRes', 'explosiveRes', 'electricRes', 'overboostMax', 'threat', 'price', 'role'],
   head: ['draw', 'durability', 'targeting', 'scanning', 'threat', 'price', 'role'],
   mountpoints: ['draw', 'durability', 'threat', 'price', 'role', 'slots'],
   mobility: ['draw', 'durability', 'movement', 'evasion', 'threat', 'price', 'role'],
-  weapon: ['damage', 'range', 'limited', 'opportunity', 'threat', 'price', 'size', 'type', 'tags'],
+  weapon: ['damage', 'range', 'limited', 'spread', 'opportunity', 'threat', 'price', 'size', 'type', 'tags'],
   enemy: ['threat', 'durability', 'movement', 'evasion', 'armor', 'heatRes', 'explosiveRes', 'electricRes', 'targeting', 'scanning'],
-  attack: ['name', 'damage', 'range', 'type', 'limited', 'opportunity', 'tags'],
+  attack: ['name', 'damage', 'range', 'type', 'limited', 'spread', 'opportunity', 'tags'],
 };
 const typeOf = (item) => item.part ?? 'weapon';
 
@@ -71,8 +71,9 @@ const KINDS = {
     show: (v) => v.join(' + '),
     parse: (s) => {
       if (!s.trim()) return [];
-      const hits = s.split('+').map(number);
-      return hits.includes(undefined) ? undefined : hits;
+      // A plus right after dice belongs to them, as in 1d6+1.
+      const hits = s.trim().split(/\s+\+\s*|(?<!d\d+)\+\s*/).map((x) => (/d/i.test(x) ? x.trim().toLowerCase() : number(x)));
+      return hits.every((h) => h !== undefined && parseDamage(h)) ? hits : undefined;
     },
   },
   slots: {
@@ -83,7 +84,7 @@ const KINDS = {
     },
   },
 };
-const KIND_OF = { slots: 'slots', damage: 'damage', role: 'choice', type: 'choice', size: 'choice', name: 'name', manufacturer: 'text', limited: 'cap', opportunity: 'cap', tags: 'tags' };
+const KIND_OF = { slots: 'slots', damage: 'damage', role: 'choice', type: 'choice', size: 'choice', name: 'name', manufacturer: 'text', limited: 'cap', opportunity: 'cap', spread: 'cap', tags: 'tags' };
 // An enemy's numbers can be blank, which means not decided yet.
 const ENEMY_KIND = { name: 'name', manufacturer: 'text', threat: 'signedCap', damage: 'damage', type: 'choice', tags: 'tags' };
 
@@ -209,9 +210,9 @@ function sheet() {
       ${stat('Elec. Res', 'electricRes')}${stat('Targeting', 'targeting')}${stat('Scanning', 'scanning')}
       <div class="full"><dt>Overboost</dt><dd>${u.overboost}${was('overboost')}</dd>
         <p>${u.spare} spare Capacity + ${u.underweight} Underweight, max ${u.overboostMax}. Full burst is ${u.burst} hexes.</p></div>
-      <div class="full"><dt>Most damage in one turn, using two weapons</dt><dd>${u.damage}${was('damage')}</dd></div>
+      <div class="full"><dt>Damage to one target in a turn, using two weapons</dt><dd>${u.damage}${was('damage')}</dd></div>
     </dl>
-    <h3>Weapons</h3><ul>${u.weapons.map((w) => line(esc(w.name), `${w.damage.length ? `${w.damage.join(' + ')} ${esc(w.type ?? '')}, ${w.melee ? 'melee' : `range ${w.range}`}` : 'no attack'}${w.opportunity ? `, Opportunity ${w.opportunity}` : ''}${(w.tags ?? []).map((t) => `, ${esc(t)}`).join('')}${w.effect ? `<br><small>${esc(w.effect)}</small>` : ''}`)).join('') || '<li class="off">None mounted</li>'}</ul>
+    <h3>Weapons</h3><ul>${u.weapons.map((w) => line(esc(w.name), `${w.damage.length ? `${w.damage.join(' + ')} ${esc(w.type ?? '')}, ${w.melee ? 'melee' : `range ${w.range}`}` : 'no attack'}${w.spread ? `, Spread ${w.spread}` : ''}${w.opportunity ? `, Opportunity ${w.opportunity}` : ''}${(w.tags ?? []).map((t) => `, ${esc(t)}`).join('')}${w.effect ? `<br><small>${esc(w.effect)}</small>` : ''}`)).join('') || '<li class="off">None mounted</li>'}</ul>
     <h3>Role bonuses${roles ? ` (${roles})` : ''}</h3>
     <ul>${[...u.bonuses].sort((a, b) => b.active - a.active).map((b) => line(`${esc(b.role ?? 'Role')} ${b.count}: ${esc(b.name)}`, `${b.active ? '' : '(inactive)'}<br><small>${esc(b.text)}</small>`, b.active ? '' : 'off')).join('') || '<li class="off">None</li>'}</ul>
     ${u.traits.length ? `<h3>Traits</h3><ul>${u.traits.map((t) => line(esc(t.name), `<br><small>${esc(t.text)}</small>`)).join('')}</ul>` : ''}`;
@@ -239,7 +240,7 @@ function compareView() {
 const catalogTabs = (type) => `<div class="chips">${Object.entries(TYPE_TABS).map(([k, n]) => `<button data-act="catalog" data-id="${k}" data-key="cat-${k}" aria-pressed="${k === type}">${n}</button>`).join('')}</div>`;
 
 function enemyCatalogView() {
-  const field = (e, path, f, cls = '') => `<label class="${cls}"><span>${f === 'evasion' ? 'Evasion %' : LABELS[f]}</span>${input(`${e.id}/${path}`, ENEMY_KIND[f] ?? 'cap', `${e.name}: ${LABELS[f]}`, ['tags', 'limited', 'opportunity', 'manufacturer'].includes(f) ? '' : 'placeholder="?"')}</label>`;
+  const field = (e, path, f, cls = '') => `<label class="${cls}"><span>${f === 'evasion' ? 'Evasion %' : LABELS[f]}</span>${input(`${e.id}/${path}`, ENEMY_KIND[f] ?? 'cap', `${e.name}: ${LABELS[f]}`, ['tags', 'limited', 'spread', 'opportunity', 'manufacturer'].includes(f) ? '' : `placeholder="${f === 'scanning' ? state.game.rules.combat?.enemyScanning ?? 10 : '?'}"`)}</label>`;
   return `<div class="head">${catalogTabs('enemy')}<p>Enemy Evasion goes in steps of 5%. Leave a number blank if it isn't decided.</p></div>
     <div class="rules">${(state.game.enemies ?? []).map((e) => `<div class="item">
       <div class="row">${field(e, 'name', 'name', 'wide')}${field(e, 'manufacturer', 'manufacturer')}
@@ -273,7 +274,7 @@ function rulesView() {
     <div class="item"><h2>Core rules</h2><div class="fields" style="grid-template-columns:1fr 1fr">
       ${field('Starting budget $', 'startingBudget')}${field('Overboost cap', 'overboostCap')}
       ${field('A Role Core counts as', 'coreCountsAs')}${field('Threat cap applies to', 'threatCapScope', 'choice')}
-      ${rules.combat ? field('Overboost cooldown, turns', 'combat.overboostEvery') + field('Lock On Accuracy, 5% each', 'combat.lockOnBonus') + field('Unarmed damage', 'combat.unarmedDamage') : ''}
+      ${rules.combat ? field('Overboost cooldown, turns', 'combat.overboostEvery') + field('Lock On Accuracy, 5% each', 'combat.lockOnBonus') + field('Unarmed damage', 'combat.unarmedDamage') + field('Partial cover Evasion %', 'combat.partialCoverEvasion') + field('Enemy Scanning, if not set', 'combat.enemyScanning') : ''}
     </div></div>
     <div class="item"><h2>Licenses</h2><table><thead><tr><th>License</th><th class="left">Price $</th><th class="left">Threat cap</th><th class="left">Pay per mission $</th></tr></thead><tbody>
       ${rules.licenses.map((l, i) => `<tr><td>${esc(l.name)}</td><td>${input(`rules/licenses.${i}.price`, 'num', `License ${l.name} price`)}</td>

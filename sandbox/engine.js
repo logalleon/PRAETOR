@@ -7,6 +7,22 @@ export const SIZES = ['Light', 'Medium', 'Heavy'];
 export const PART_TYPES = ['core', 'head', 'mountpoints', 'mobility'];
 export const DAMAGE_TYPES = ['Kinetic', 'Heat', 'Explosive', 'Electric'];
 
+/** Damage is a number, or dice such as "1d6" or "2d6+1". */
+export function parseDamage(value) {
+  if (Number.isFinite(value) && value >= 0) return { dice: 0, sides: 0, add: value };
+  const m = /^([1-9]\d*)d([1-9]\d*)(?:\+(\d+))?$/.exec(value);
+  return m && { dice: Number(m[1]), sides: Number(m[2]), add: Number(m[3] ?? 0) };
+}
+export function averageDamage(value) {
+  const { dice, sides, add } = parseDamage(value);
+  return (dice * (sides + 1)) / 2 + add;
+}
+const addDamage = (value, n) => {
+  const { dice, sides, add } = parseDamage(value);
+  return dice ? `${dice}d${sides}${add + n > 0 ? `+${add + n}` : ''}` : value + n;
+};
+const averageOf = (weapon) => sum(weapon.damage.map(averageDamage));
+
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 const money = (n) => `$${n.toLocaleString('en-US')}`;
 
@@ -118,8 +134,8 @@ export function assemble(game, build) {
     if (e.stat === 'damage') {
       // "Choose one weapon": take the one that gains the most.
       const best = weapons.filter((w) => w.damage.length && e.sizes.includes(w.size))
-        .sort((a, b) => b.damage.length - a.damage.length || sum(b.damage) - sum(a.damage))[0];
-      if (best) best.damage = best.damage.map((d) => d + e.add);
+        .sort((a, b) => b.damage.length - a.damage.length || averageOf(b) - averageOf(a))[0];
+      if (best) best.damage = best.damage.map((d) => addDamage(d, e.add));
     } else stats[e.stat] += e.add;
   }
 
@@ -160,8 +176,8 @@ export function assemble(game, build) {
     burst: stats.movement + overboost,
     cost, budget, saved: budget - cost,
     threat, threatCap,
-    // The most a turn can deal: its two best weapons.
-    damage: sum(weapons.map((w) => sum(w.damage)).sort((a, b) => b - a).slice(0, ACTIONS_PER_TURN)),
+    // The most a turn can deal to one target: its two best weapons, with average dice.
+    damage: sum(weapons.map(averageOf).sort((a, b) => b - a).slice(0, ACTIONS_PER_TURN)),
     roleCounts, bonuses, traits, weapons,
   };
 }
@@ -189,6 +205,7 @@ export function validateGame(game) {
   const checkUse = (w, name) => {
     if (w.limited !== undefined && w.limited !== null && !(Number.isInteger(w.limited) && w.limited > 0)) errors.push(`${name}: "limited" must be a whole number, 1 or more`);
     if (w.opportunity !== undefined && w.opportunity !== null && ![1, 2].includes(w.opportunity)) errors.push(`${name}: "opportunity" must be 1 or 2`);
+    if (w.spread !== undefined && w.spread !== null && !(Number.isInteger(w.spread) && w.spread > 0)) errors.push(`${name}: "spread" must be a whole number, 1 or more`);
     if (w.tags !== undefined && !(Array.isArray(w.tags) && w.tags.every((t) => typeof t === 'string'))) errors.push(`${name}: "tags" must be a list of words`);
   };
   for (const item of [...game.parts, ...game.weapons, ...(game.enemies ?? [])]) {
@@ -215,7 +232,7 @@ export function validateGame(game) {
     needNumbers(w, ['range', 'threat', 'price']);
     if (![...SIZES, 'Unique'].includes(w.size)) errors.push(`${w.name}: unknown size "${w.size}"`);
     if (w.type !== null && !DAMAGE_TYPES.includes(w.type)) errors.push(`${w.name}: unknown damage type "${w.type}"`);
-    if (!Array.isArray(w.damage) || w.damage.some((d) => !Number.isFinite(d) || d < 0)) errors.push(`${w.name}: damage must be a list of numbers, one per attack`);
+    if (!Array.isArray(w.damage) || w.damage.some((d) => !parseDamage(d))) errors.push(`${w.name}: damage must be a list of numbers or dice like 1d6, one per attack`);
     checkEffects(w, w.effects);
     checkUse(w, w.name);
   }
@@ -231,12 +248,12 @@ export function validateGame(game) {
       if (!undecided(a.range)) needNumbers({ ...a, name: `${e.name}, ${a.name}` }, ['range']);
       checkUse(a, `${e.name}, ${a.name}`);
       if (!DAMAGE_TYPES.includes(a.type)) errors.push(`${e.name}, ${a.name}: unknown damage type "${a.type}"`);
-      if (!Array.isArray(a.damage) || a.damage.some((d) => !Number.isFinite(d) || d < 0)) errors.push(`${e.name}, ${a.name}: damage must be a list of numbers, one per attack`);
+      if (!Array.isArray(a.damage) || a.damage.some((d) => !parseDamage(d))) errors.push(`${e.name}, ${a.name}: damage must be a list of numbers or dice like 1d6, one per attack`);
     }
   }
   const r = game.rules;
   needNumbers({ name: 'Rules', ...r }, ['startingBudget', 'overboostCap', 'coreCountsAs']);
-  if (r.combat) needNumbers({ name: 'Rules', ...r.combat }, ['overboostEvery', 'lockOnBonus', 'unarmedDamage'].filter((k) => r.combat[k] !== undefined));
+  if (r.combat) needNumbers({ name: 'Rules', ...r.combat }, ['overboostEvery', 'lockOnBonus', 'unarmedDamage', 'partialCoverEvasion', 'enemyScanning'].filter((k) => r.combat[k] !== undefined));
   if (!['mech', 'item'].includes(r.threatCapScope)) errors.push('Rules: threatCapScope must be "mech" or "item"');
   if (!Array.isArray(r.licenses) || !r.licenses.length) errors.push('Rules: needs a list of licenses');
   if (!r.pricing?.weapon || !r.pricing?.threat) errors.push('Rules: needs a pricing section');
