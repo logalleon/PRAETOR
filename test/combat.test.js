@@ -259,12 +259,15 @@ test('Burst deals falloff damage around the target, and evaded explosives deal h
     ...[['e', at(4, 1)], ['f', at(5, 1)], ['g', at(7, 1)]].map(([id, hex]) => unit(id, 'enemy', hex, { group: 'es', evasion })),
   ]);
   const lost = (b) => ['e', 'f', 'g', 'ally'].map((id) => 10 - findUnit(b, id).durability);
-  assert.deepEqual(burstTargets(start(0), start(0).units[0], 0, start(0).units[2]).map((x) => x.target.id), ['f']);
-  assert.deepEqual(lost(attack(start(0))), [4, 2, 0, 0], 'all hit');
-  assert.deepEqual(lost(attack(start(500))), [2, 1, 0, 0], 'all evaded');
+  assert.deepEqual(burstTargets(start(0), start(0).units[0], 0, start(0).units[2]).map((x) => x.target.id), ['ally', 'f']);
+  assert.deepEqual(lost(attack(start(0))), [4, 2, 0, 2], 'all hit, the ally included');
+  assert.deepEqual(lost(attack(start(500))), [2, 1, 0, 2], 'the enemies evade');
   const tough = start(500);
   for (const u of tough.units) u.explosiveRes = 1;
-  assert.deepEqual(lost(attack(tough)), [1, 0, 0, 0]);
+  assert.deepEqual(lost(attack(tough)), [1, 0, 0, 1]);
+  const close = start(0);
+  close.units[0].hex = at(3, 1);
+  assert.equal(findUnit(attack(close), 'p').durability, 8, 'too close, so it catches itself');
   const rifle = start(500);
   rifle.units[0].weapons = [weapon()];
   assert.deepEqual(lost(attack(rifle)), [0, 0, 0, 0], 'other damage types do nothing when they miss');

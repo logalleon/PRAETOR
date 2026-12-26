@@ -194,12 +194,16 @@ export function previewAttack(battle, unit, weaponIndex, target, adjust = {}, re
   return { problem, ...shotAt(battle, unit, weapon, target, unit.hex, spec, adjust) };
 }
 
-/** Everyone else a Burst weapon catches around its target, for its falloff damage: a list of { target, shot }. */
+/**
+ * Everyone else a Burst weapon catches around its target, for its falloff
+ * damage: a list of { target, shot }. That includes the attacker's own side,
+ * and the attacker too if it stands close enough.
+ */
 export function burstTargets(battle, unit, weaponIndex, target, adjust = {}) {
   const weapon = unit.weapons[weaponIndex];
   if (!weapon.burst) return [];
   return battle.units
-    .filter((u) => u.side !== unit.side && u.id !== target.id && alive(u) && distance(u.hex, target.hex) <= weapon.burst && canSee(battle, target.hex, u.hex))
+    .filter((u) => u.id !== target.id && alive(u) && distance(u.hex, target.hex) <= weapon.burst && canSee(battle, target.hex, u.hex))
     .map((u) => ({ target: u, shot: shotAt(battle, unit, weapon, u, target.hex, weapon.falloff, { roll: adjust.roll }) }));
 }
 

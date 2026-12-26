@@ -6,7 +6,6 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 
 ### Combat rules
 
-- [ ] **Do explosions hurt your own side?** Not for now.
 - [ ] Can a grenade be thrown at an empty hex, to catch several enemies around it? Not for now.
 - [ ] Can fliers pass over other units, or only terrain? Only terrain for now.
 - [ ] Does partial cover help against Homing and Arcing? It does for now.
@@ -23,7 +22,7 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 - [ ] Confirm the Light Mars-Model UCAM's Threat (0 for now).
 - [ ] React to the two draft enemies: Heavy Vulcan-Model UCAM and Mercury-Model Disruptor UCAM.
 - [ ] React to the proposed Targeting and Scanning values on Heads.
-- [ ] What are the HE Grenade's size, Threat and price? Light, Threat 2 and $3,000 for now.
+- [ ] What should Threat 1 cost in the price formula? It has no premium yet. The $3,000 grenade implies $2,000, the same as Threat 2.
 - [ ] Railguns: stats, how much damage piercing full cover costs, and which cover stops them.
 - [ ] Should the Swarm Rack use Burst instead of its own text?
 - [ ] Should the Sparrow Micro-Missiles and Swarm Rack be Homing? Only the Harrier is.

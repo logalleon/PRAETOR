@@ -114,6 +114,7 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 *2026-12-26*
 
 - **Burst N:** also hits everything within N hexes of the target for falloff damage. "Damage 4/2" means 4 on the target hex and 2 around it.
+- **Explosions hurt your own side too.** That is their risk.
 - **Explosives that are evaded still deal half damage**, rounded down. For 4/2, that is 2/1.
 
 > **Cortez HE Grenade**
@@ -122,6 +123,9 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 > Limited: 3
 > Damage: 4/2 Explosive
 > Burst: 1
+> Size: Light
+> Threat: 1
+> Price: $3,000
 
 ## Conditions
 
@@ -217,18 +221,17 @@ Each of these is easy to change. They are not Logan's decisions yet.
 ### Explosives
 
 18. **The half-damage rule covers every Explosive weapon**, so it also applies to the Harrier, the Sparrow Micro-Missiles and the Swarm Rack.
-19. **Everyone in a Burst has their own attack roll.** Your own side isn't hurt, and full cover shields units from the blast.
+19. **Everyone in a Burst has their own attack roll.** That includes the attacker, if it is close enough. Full cover shields units from the blast.
 20. **Resistance comes off after halving.** An evaded explosive can be reduced to 0, but a hit still deals at least 1.
 21. **A Burst weapon has to target an enemy**, not an empty hex.
 
 ### Stats
 
 22. **Enemies have a Targeting value too**, 1 unless their stat block says otherwise. Player Heads have proposed Targeting and Scanning values.
-23. **The HE Grenade is a Light weapon with Threat 2 that costs $3,000**, from the price formula. Logan gave none of these.
-24. **Every Praetor has an unarmed attack** for 1 kinetic damage at range 1, without Opportunity. Enemies don't have one unless it is listed.
-25. **All melee weapons have Opportunity 1.** The Harrier Homing Launcher is the only player weapon with Homing.
-26. **Four proposed Role bonuses are marked Tactical:** Shared telemetry, Soft jam, Lead the way and Anchor line.
-27. **Damage:** Armor reduces kinetic hits, and each resistance reduces its own type. A hit always deals at least 1.
-28. **Destroyed at 0 Durability.** The fight ends when one side has nobody left.
-29. **Fair on paper** means equal total Threat and a number of units within one of each other. This fits both of Logan's examples for a party of four.
-30. **The Light Mars-Model UCAM is Threat 0**, like the UCAMs in the first example.
+23. **Every Praetor has an unarmed attack** for 1 kinetic damage at range 1, without Opportunity. Enemies don't have one unless it is listed.
+24. **All melee weapons have Opportunity 1.** The Harrier Homing Launcher is the only player weapon with Homing.
+25. **Four proposed Role bonuses are marked Tactical:** Shared telemetry, Soft jam, Lead the way and Anchor line.
+26. **Damage:** Armor reduces kinetic hits, and each resistance reduces its own type. A hit always deals at least 1.
+27. **Destroyed at 0 Durability.** The fight ends when one side has nobody left.
+28. **Fair on paper** means equal total Threat and a number of units within one of each other. This fits both of Logan's examples for a party of four.
+29. **The Light Mars-Model UCAM is Threat 0**, like the UCAMs in the first example.
