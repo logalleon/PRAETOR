@@ -145,3 +145,11 @@ test('damage can be dice, and bonuses add to them', () => {
   g.weapons[0].damage = ['lots'];
   assert.equal(validateGame(g).length, 1);
 });
+
+test('other parts can add Evasion, and a Head can add Accuracy', () => {
+  const g = makeGame();
+  const base = assemble(g, build());
+  Object.assign(g.parts.find((p) => p.id === build().parts.head), { evasion: 5, accuracy: 1 });
+  const u = assemble(g, build());
+  assert.deepEqual([u.evasion - base.evasion, u.accuracy - base.accuracy, u.licenseLevel], [5, 1, 1]);
+});

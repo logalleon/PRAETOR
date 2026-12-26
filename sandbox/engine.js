@@ -5,6 +5,7 @@
 export const ROLES = ['Testudo', 'Gladius', 'Velox', 'Corvus'];
 export const SIZES = ['Light', 'Medium', 'Heavy'];
 export const PART_TYPES = ['core', 'head', 'mountpoints', 'mobility'];
+export const CONDITION_IDS = ['stunned', 'immobilized', 'jammed'];
 export const DAMAGE_TYPES = ['Kinetic', 'Heat', 'Explosive', 'Electric'];
 
 /** Damage is a number, or dice such as "1d6" or "2d6+1". */
@@ -126,12 +127,12 @@ export function assemble(game, build) {
     heatRes: core?.heatRes ?? 0,
     explosiveRes: core?.explosiveRes ?? 0,
     electricRes: core?.electricRes ?? 0,
-    accuracy: 0, // each point is 5%
+    accuracy: parts.head?.accuracy ?? 0, // each point is 5%
     targeting: parts.head?.targeting ?? 1, // how many enemies it can Lock On to
     scanning: parts.head?.scanning ?? 0, // how far away it picks up enemies it can't see
     overboostEvery: rules.combat?.overboostEvery ?? 3,
     movement: mobility?.movement ?? 0,
-    evasion: mobility?.evasion ?? 0,
+    evasion: sum(fitted.map((p) => p.evasion ?? 0)), // the Mobility part sets the base, and others can add to it
     underweight: steps,
   };
 
@@ -184,6 +185,7 @@ export function assemble(game, build) {
     burst: stats.movement + overboost,
     cost, budget, saved: budget - cost,
     threat, threatCap,
+    licenseLevel: rules.licenses.indexOf(license) + 1,
     // The most a turn can deal to one target: its two best weapons, with average dice.
     damage: sum(weapons.map(averageOf).sort((a, b) => b - a).slice(0, ACTIONS_PER_TURN)),
     roleCounts, bonuses, traits, weapons,
@@ -218,6 +220,8 @@ export function validateGame(game) {
     if (has(w.burst) && !(Number.isInteger(w.burst) && w.burst > 0)) errors.push(`${name}: "burst" must be a whole number, 1 or more`);
     if (has(w.falloff) && !(Number.isFinite(w.falloff) && w.falloff >= 0)) errors.push(`${name}: "falloff" must be a number, 0 or more`);
     if (has(w.burst) !== has(w.falloff)) errors.push(`${name}: "burst" and "falloff" go together`);
+    needNumbers({ name, ...w }, ['minimum', 'accuracy'].filter((f) => has(w[f])));
+    if (has(w.inflicts) && !CONDITION_IDS.includes(w.inflicts)) errors.push(`${name}: "inflicts" must be ${CONDITION_IDS.join(', ')} or empty`);
     if (w.tags !== undefined && !(Array.isArray(w.tags) && w.tags.every((t) => typeof t === 'string'))) errors.push(`${name}: "tags" must be a list of words`);
   };
   for (const item of [...game.parts, ...game.weapons, ...(game.enemies ?? [])]) {
@@ -230,7 +234,7 @@ export function validateGame(game) {
     needNumbers(p, ['durability', 'threat', 'price', p.part === 'core' ? 'capacity' : 'draw']);
     if (p.part === 'core') needNumbers(p, ['armor', 'heatRes', 'explosiveRes', 'overboostMax']);
     if (p.part === 'core' && p.electricRes !== undefined) needNumbers(p, ['electricRes']);
-    if (p.part === 'head') needNumbers(p, ['targeting', 'scanning'].filter((f) => p[f] !== undefined));
+    needNumbers(p, ['targeting', 'scanning', 'accuracy', 'evasion'].filter((f) => p[f] !== undefined && p[f] !== null));
     if (p.part === 'mobility') needNumbers(p, ['movement', 'evasion']);
     if (p.role !== null && !ROLES.includes(p.role) && !(p.role === 'Any' && p.part === 'core')) errors.push(`${p.name}: unknown Role "${p.role}"`);
     if (!Array.isArray(p.traits) || !Array.isArray(p.bonuses)) errors.push(`${p.name}: needs "traits" and "bonuses" lists`);
@@ -265,7 +269,7 @@ export function validateGame(game) {
   }
   const r = game.rules;
   needNumbers({ name: 'Rules', ...r }, ['startingBudget', 'overboostCap', 'coreCountsAs']);
-  if (r.combat) needNumbers({ name: 'Rules', ...r.combat }, ['overboostEvery', 'lockOnBonus', 'unarmedDamage', 'partialCoverEvasion', 'enemyScanning'].filter((k) => r.combat[k] !== undefined));
+  if (r.combat) needNumbers({ name: 'Rules', ...r.combat }, ['overboostEvery', 'lockOnBonus', 'unarmedDamage', 'partialCoverEvasion', 'enemyScanning', 'explosionBurst'].filter((k) => r.combat[k] !== undefined));
   if (!['mech', 'item'].includes(r.threatCapScope)) errors.push('Rules: threatCapScope must be "mech" or "item"');
   if (!Array.isArray(r.licenses) || !r.licenses.length) errors.push('Rules: needs a list of licenses');
   if (!r.pricing?.weapon || !r.pricing?.threat) errors.push('Rules: needs a pricing section');

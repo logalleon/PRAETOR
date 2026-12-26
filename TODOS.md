@@ -6,19 +6,22 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 
 ### Combat rules
 
-- [ ] Can a grenade be thrown at an empty hex, to catch several enemies around it? Not for now.
+- [ ] How far does a mech's explosion reach, and can it be evaded? Burst 1 and no, for now.
+- [ ] Do enemies follow the zero Durability rule too? They are just destroyed for now.
+- [ ] Who picks the two lost weapon systems, and do repairs bring them back? Random for now.
 - [ ] Can fliers pass over other units, or only terrain? Only terrain for now.
 - [ ] Does partial cover help against Homing and Arcing? It does for now.
 - [ ] Is Disrupt only for locks on yourself, or can it protect an ally?
-- [ ] How long do Stunned, Immobilized and Jammed last, and what causes them?
 - [ ] What damage does an unarmed attack do?
-- [ ] Besides Lock On, what gives Accuracy?
-- [ ] Do natural 1s and 20s do anything?
 - [ ] Terrain beyond cover: rough ground and height.
 - [ ] Confirm or change the numbered assumptions in DECISIONS.md.
 
 ### Parts and enemies
 
+- [ ] React to the draft in ENEMY_STYLES.md.
+- [ ] Set the Threat of items with Armor. At about 2 Threat per point, the Palisade, Foundry 10 and Scutum look too cheap at Threat 0.
+- [ ] Which weapons get a Minimum? The Testudo wall can stop every attack of the current Threat 0 enemies when it stands still.
+- [ ] Which Heads, Role bonuses and sniper-style weapons give Accuracy, and which parts besides Mobility give Evasion? The fields are ready, but nothing uses them yet.
 - [ ] Confirm the Light Mars-Model UCAM's Threat (0 for now).
 - [ ] React to the two draft enemies: Heavy Vulcan-Model UCAM and Mercury-Model Disruptor UCAM.
 - [ ] React to the proposed Targeting and Scanning values on Heads.
@@ -41,10 +44,11 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 - [x] Two-action turns, Overboost cooldown, Lock On, Disrupt, Disengage, Limited weapons and conditions
 - [x] Cover, line of sight, Scanning, Homing and Opportunity
 - [x] Partial cover, Flying, Spread, dice damage, Arcing and Burst
+- [x] Minimum damage, zero Durability, weapons that inflict conditions, and grenades at empty hexes
 - [ ] Piercing, for railguns
 - [ ] Ceilings, which stop Homing and Arcing
 - [ ] Structured versions of conditional effects, such as "if you haven't moved" or "the target is Jammed". For now you apply them with the attack adjustments and the GM controls.
-- [ ] Enemy logic, once Logan writes the rules for it
+- [ ] Enemy logic that follows ENEMY_STYLES.md, once Logan has reviewed it
 - [ ] More terrain, once its rules are decided
 - [ ] Save and reload named encounters
 - [ ] Run a fight many times without the page, to test what makes a fight fair (needs enemy logic)

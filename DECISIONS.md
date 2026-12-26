@@ -41,6 +41,35 @@ When a decision changes, edit its entry and date it. **Assumptions** are choices
 - Beating Evasion replaced "match or exceed" the same day, for both sides. An Evasion of 10% now means a 10% chance to be missed.
 - One point of Accuracy is worth 5%: 1 on a player's d20, or 5 on an enemy's d100.
 - Player Evasion is a percentage, so it can be much finer.
+- A player's base Evasion comes from the **Mobility part**, and other parts can add to it. In general, the more Durability a part has, the less Evasion it gives.
+- **Accuracy** comes from Lock On, some Heads, some Role bonuses and sniper-style weapons.
+- **There are no critical hits.** A natural 1 or 20 does nothing special.
+
+## Damage, Armor and resistances
+
+*2026-12-26*
+
+- **Armor** absorbs that much Kinetic damage from each hit. Heat, Explosive and Electric Resistance do the same for their own types.
+- They can stop a hit completely. This replaces the simulator's earlier rule that a hit always deals at least 1.
+- **Minimum X** on an attack means a hit always deals at least X.
+- Armor is a big advantage early on. A Core with Armor 3 would likely be Threat 6.
+
+## Zero Durability
+
+*2026-12-26*
+
+When a Praetor drops to 0 Durability, roll a **d10**:
+
+- **On a 10 (the 0 face)**, it explodes. The pilot dies, and it deals **1d12 Explosive damage per License level** in a burst around it.
+- **On anything else**, its systems are failing. It loses **two weapon systems** and returns to **License level + 1** Durability.
+- **The next time** it drops to 0, it explodes without a roll.
+
+## Licenses and Role bonuses
+
+*2026-12-26*
+
+- The Threat cap covers the **whole mech**: 6, 12, 20 and 30 for Licenses I to IV, and none for V. A License I pilot can field one signature weapon if nothing else on the mech has Threat.
+- The Core counts double for its Role, so a Core and **two matching parts reach the 4-part bonus**.
 
 ## Action economy
 
@@ -114,6 +143,7 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 
 - **Burst N:** also hits everything within N hexes of the target for falloff damage. "Damage 4/2" means 4 on the target hex and 2 around it.
 - **Explosions hurt your own side too.** That is their risk.
+- A Burst weapon can be thrown at an **empty hex**, for example to avoid hitting an ally.
 - **Explosives that are evaded still deal half damage**, rounded down. For 4/2, that is 2/1.
 
 > **Cortez HE Grenade**
@@ -134,6 +164,17 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 | Stunned | No actions. The unit skips a turn. |
 | Immobilized | Can't move. |
 | Jammed | Can't use weapon systems. Kinetic melee weapons, unarmed melee and some system-specific kinetic actions still work. |
+
+- Weapons and Role bonuses can cause conditions.
+- A condition lasts **one turn**.
+
+## Enemy styles
+
+*2026-12-26*
+
+- Each enemy has a **style**, such as Ravager or Launcher, which tells the enemy logic and a real GM how it behaves.
+- There are at most 6 to 8 styles, and one is always **Unique**: a specific pilot with their own paragraph.
+- The draft is in [ENEMY_STYLES.md](ENEMY_STYLES.md).
 
 ## Enemy Threat
 
@@ -210,7 +251,7 @@ Each of these is easy to change. They are not Logan's decisions yet.
 4. **A Limited charge is spent per action**, not per attack.
 5. **Going over your Targeting value drops the oldest lock.** Lock On needs an enemy you can see or have picked up.
 6. **Disrupt clears every lock held against the unit that uses it.**
-7. **Conditions last through the unit's next turn.** The GM puts them on and takes them off.
+7. **A condition lasts until the end of the target's next turn.** Weapons with `inflicts` put it on when they hit, even if Armor stops the damage. The GM can put any condition on or take it off.
 8. **Units in a block can interleave** their actions.
 
 ### Cover and sight
@@ -232,8 +273,8 @@ Each of these is easy to change. They are not Logan's decisions yet.
 
 18. **The half-damage rule covers every Explosive weapon**, so it also applies to the Harrier, the Sparrow Micro-Missiles and the Swarm Rack.
 19. **Everyone in a Burst has their own attack roll.** That includes the attacker, if it is close enough. Full cover shields units from the blast.
-20. **Resistance comes off after halving.** An evaded explosive can be reduced to 0, but a hit still deals at least 1.
-21. **A Burst weapon has to target an enemy**, not an empty hex.
+20. **Resistance comes off after halving.** A weapon's Minimum counts only when it hits, and not for Burst falloff.
+21. **A grenade thrown at an empty hex** deals its falloff damage to everyone within its Burst. The hex must be in range, and seen or within Scanning. Homing weapons need an enemy to aim at.
 
 ### Stats
 
@@ -241,7 +282,8 @@ Each of these is easy to change. They are not Logan's decisions yet.
 23. **Every Praetor has an unarmed attack** for 1 kinetic damage at range 1, without Opportunity. Enemies don't have one unless it is listed.
 24. **All melee weapons have Opportunity 1.** The Harrier Homing Launcher is the only player weapon with Homing.
 25. **Four proposed Role bonuses are marked Tactical:** Shared telemetry, Soft jam, Lead the way and Anchor line.
-26. **Damage:** Armor reduces kinetic hits, and each resistance reduces its own type. A hit always deals at least 1.
-27. **Destroyed at 0 Durability.** The fight ends when one side has nobody left.
-28. **Fair on paper** means equal total Threat and a number of units within one of each other. This fits both of Logan's examples for a party of four.
-29. **The Light Mars-Model UCAM is Threat 0**, like the UCAMs in the first example.
+26. **The zero Durability rule is for players only.** Enemies are destroyed at 0. The fight ends when one side has nobody left.
+27. **A mech's explosion has Burst 1** and no attack roll, so it can't be evaded. Explosive Resistance still helps. It can set off other players' mechs.
+28. **The two lost weapon systems are picked at random** from those that still work. Unarmed attacks and shields don't count. A mech with fewer than two loses what it has.
+29. **Fair on paper** means equal total Threat and a number of units within one of each other. This fits both of Logan's examples for a party of four.
+30. **The Light Mars-Model UCAM is Threat 0**, like the UCAMs in the first example.

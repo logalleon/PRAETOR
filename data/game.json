@@ -9,7 +9,8 @@
       "lockOnBonus": 2,
       "unarmedDamage": 1,
       "partialCoverEvasion": 20,
-      "enemyScanning": 10
+      "enemyScanning": 10,
+      "explosionBurst": 1
     },
     "licenses": [
       {
@@ -1244,7 +1245,7 @@
             1
           ],
           "limited": 2,
-          "effect": "On a hit, the target is Jammed."
+          "inflicts": "jammed"
         }
       ],
       "tactical": [

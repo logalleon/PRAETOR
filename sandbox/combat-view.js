@@ -4,7 +4,7 @@
 import { assemble } from './engine.js';
 import {
   CONDITIONS, act, actingGroup, actionsLeft, alive, burstTargets, createBattle, disengageOptions, findUnit, lockedOn, missingStats,
-  mobilityProblem, pendingOffers, moveOptions, overboostOptions, previewAttack, spreadOptions, tacticalProblem, unitsIn,
+  mobilityProblem, pendingOffers, moveOptions, overboostOptions, previewAttack, previewBlast, spreadOptions, tacticalProblem, unitsIn,
 } from './combat.js';
 import { allHexes, fromCell, key, toCell } from './hex.js';
 
@@ -13,7 +13,7 @@ const signed = (n) => (n > 0 ? `+${n}` : String(n));
 const percent = (x) => `${Math.round(x * 100)}%`;
 const MAPS = { small: ['Small', 11, 9], medium: ['Medium', 15, 11], large: ['Large', 21, 15] };
 const NO_ADJUST = { roll: 0, damage: 0, range: 0 };
-const STORE = 'praetor-combat-5';
+const STORE = 'praetor-combat-6';
 
 /** `ctx` gives the page's current game and builds, and its render and toast. */
 export function createCombatView(ctx) {
@@ -138,11 +138,16 @@ export function createCombatView(ctx) {
     } else if (canAct && mode === 'move') options = moveOptions(battle, unit);
     else if (canAct && mode === 'overboost') options = overboostOptions(battle, unit);
     else if (canAct && tacticalIndex(mode) !== null) options = disengageOptions(battle, unit, unit.tactical[tacticalIndex(mode)]);
+    // Empty hexes where a Burst weapon would catch an enemy. Striped ones also catch the attacker's own side.
+    else if (aiming && unit.weapons[mode].burst) {
+      options = new Map(allHexes(battle.map).map((h) => [h, previewBlast(battle, unit, mode, h, c.adjust).hits]).filter(([, hits]) => hits.some((x) => x.target.side !== unit.side))
+        .map(([h, hits]) => [key(h), { risk: hits.some((x) => x.target.side === unit.side), title: `Catches ${hits.map((x) => x.target.name).join(', ')}` }]));
+    }
     const lockable = (u) => canAct && mode === 'lock' && alive(u) && u.side !== unit.side && !unit.locks.includes(u.id);
 
     const hexes = allHexes(battle.map).map((h) => {
       const open = options.has(key(h));
-      return `<polygon points="${polygon(center(h), S - 1)}" class="hex ${battle.map.cover.includes(key(h)) ? 'wall' : battle.map.partial.includes(key(h)) ? 'partial' : ''} ${open ? `open ${tacticalIndex(mode) !== null ? 'move' : mode}` : ''} ${options.get(key(h))?.risk && tacticalIndex(mode) === null ? 'risky' : ''}" ${open ? `data-act="combat-hex" data-id="${key(h)}"` : ''}/>`;
+      return `<polygon points="${polygon(center(h), S - 1)}" class="hex ${battle.map.cover.includes(key(h)) ? 'wall' : battle.map.partial.includes(key(h)) ? 'partial' : ''} ${open ? `open ${aiming ? 'blast' : tacticalIndex(mode) !== null ? 'move' : mode}` : ''} ${options.get(key(h))?.risk && tacticalIndex(mode) === null ? 'risky' : ''}" ${open ? `data-act="combat-hex" data-id="${key(h)}"` : ''}>${options.get(key(h))?.title ? `<title>${esc(options.get(key(h)).title)}</title>` : ''}</polygon>`;
     });
     const group = actingGroup(battle);
     const tokens = [...battle.units].sort((a, b) => alive(a) - alive(b)).map((u) => {
@@ -173,6 +178,7 @@ export function createCombatView(ctx) {
     const spent = actionsLeft(unit);
     const action = (value, label, problem) => `<button data-act="combat-mode" data-id="${value}" data-key="mode-${value}" aria-pressed="${mode === value}" ${problem ? `disabled title="${esc(problem)}"` : ''}>${label}</button>`;
     const weaponProblem = (w, i) => {
+      if (w.lost) return 'Lost when the mech was failing';
       if (unit.fired[i] >= w.damage.length) return 'Already used this turn';
       if (unit.conditions.stunned) return 'Stunned';
       if (unit.conditions.jammed && !(w.melee && w.type === 'Kinetic')) return 'Jammed';
@@ -193,6 +199,7 @@ export function createCombatView(ctx) {
     ];
     return `<div class="verdict"><h2>${esc(unit.name)}</h2><span>${player ? 'Player' : esc(battle.groups.find((g) => g.id === unit.group).name)}</span></div>
       <dl class="stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+      ${unit.failed && alive(unit) ? '<p class="over">Failing. It explodes the next time it drops to 0.</p>' : ''}
       ${canAct ? `<p class="actions-left"><b>${spent} of 2 actions left</b></p>
         <div class="modes"><span class="label">Mobility</span><div class="chips">${action('move', unit.movement ? `Move, ${left} left` : "Can't move", mobilityProblem(unit, 'move'))}
           ${unit.overboost ? action('overboost', unit.cooldown ? `Overboost, d6 at ${unit.cooldown}` : `Overboost, up to ${unit.overboost + unit.movement}`, mobilityProblem(unit, 'overboost')) : ''}</div>
@@ -201,7 +208,7 @@ export function createCombatView(ctx) {
       ${locks.length ? `<p class="hint">Locked On to ${esc(locks.map((u) => u.name).join(', '))}. Targeting ${unit.targeting}.</p>` : ''}
       ${lockTargets.length ? `<p class="hint">Targeting ${unit.targeting}. ${locks.length >= unit.targeting ? 'A new lock replaces the oldest one.' : ''}</p>
         <ul class="targets">${lockTargets.map((u) => `<li><button data-act="combat-unit" data-id="${u.id}" data-key="target-${u.id}" ${unit.locks.includes(u.id) ? 'disabled' : ''}>${esc(u.name)}</button><small>${unit.locks.includes(u.id) ? 'Locked On' : ''}</small></li>`).join('')}</ul>` : ''}
-      ${weapon ? `<p class="hint">${weapon.damage.join(' + ')}${weapon.burst ? `/${weapon.falloff}` : ''} ${esc(weapon.type)}, ${weapon.melee ? 'melee' : `range ${weapon.range}`}${weapon.spread ? `, Spread ${weapon.spread}` : ''}${weapon.burst ? `, Burst ${weapon.burst}` : ''}${weapon.opportunity ? `, Opportunity ${weapon.opportunity}` : ''}${weapon.tags.length ? `, ${esc(weapon.tags.join(', '))}` : ''}. ${esc(weapon.effect)}</p>
+      ${weapon ? `<p class="hint">${weapon.damage.join(' + ')}${weapon.burst ? `/${weapon.falloff}` : ''} ${esc(weapon.type)}, ${weapon.melee ? 'melee' : `range ${weapon.range}`}${weapon.spread ? `, Spread ${weapon.spread}` : ''}${weapon.burst ? `, Burst ${weapon.burst}` : ''}${weapon.opportunity ? `, Opportunity ${weapon.opportunity}` : ''}${weapon.minimum ? `, Minimum ${weapon.minimum}` : ''}${weapon.accuracy ? `, Accuracy +${weapon.accuracy}` : ''}${weapon.inflicts ? `, inflicts ${CONDITIONS[weapon.inflicts][0]}` : ''}${weapon.tags.length ? `, ${esc(weapon.tags.join(', '))}` : ''}. ${esc(weapon.effect)}${weapon.burst && !weapon.tags.includes('Homing') ? ' Click a highlighted hex to catch the enemies around it. Striped ones catch your own side too.' : ''}</p>
         ${aims.some((g) => g.length > 1) ? `<ul class="targets">${aims.filter((g) => g.length > 1).map((g) => { const ids = g.map((x) => x.target.id).join(); return `<li><button data-act="combat-spread" data-id="${ids}" data-key="spread-${ids}">Hit ${g.length} at once</button><small>${g.map((x) => `${esc(x.target.name)} ${percent(x.shot.chance)}`).join(', ')}</small></li>`; }).join('')}</ul>` : ''}
         <ul class="targets">${targets.map(({ u, shot }) => `<li><button data-act="combat-unit" data-id="${u.id}" data-key="target-${u.id}" ${shot.problem ? 'disabled' : ''}>${esc(u.name)}</button>
           <small>${shot.problem ? esc(shot.problem) : `${percent(shot.chance)} to hit for ${shot.damage}${shot.evaded ? `, ${shot.evaded} if evaded` : ''}${shot.partial ? ', partial cover' : ''}${burstTargets(battle, unit, mode, u, c.adjust).map((x) => `<br>${x.target.side === unit.side ? '<b class="over">Blast hits your side:</b>' : 'Blast:'} ${x.target.id === unit.id ? 'itself' : esc(x.target.name)}, ${percent(x.shot.chance)} for ${x.shot.damage}${x.shot.evaded ? ` or ${x.shot.evaded}` : ''}`).join('')}`}</small></li>`).join('')}</ul>
@@ -301,6 +308,7 @@ export function createCombatView(ctx) {
     'combat-hex': (id) => {
       const [q, r] = id.split(',').map(Number);
       const type = c.mode;
+      if (typeof type === 'number') return play({ type: 'attack', unit: c.selected, weapon: type, hex: { q, r }, adjust: c.adjust });
       if (type === 'cover') return play({ type, hex: { q, r } });
       if (tacticalIndex(type) !== null) return play({ type: 'tactical', unit: c.selected, index: tacticalIndex(type), to: { q, r } });
       if (type === 'place' && c.battle.phase !== 'deploy') c.mode = 'move';
