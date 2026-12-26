@@ -11,6 +11,9 @@ const PAGES = {
   '/': ['index.html', 'text/html'],
   '/app.js': ['app.js', 'text/javascript'],
   '/engine.js': ['engine.js', 'text/javascript'],
+  '/hex.js': ['hex.js', 'text/javascript'],
+  '/combat.js': ['combat.js', 'text/javascript'],
+  '/combat-view.js': ['combat-view.js', 'text/javascript'],
   '/style.css': ['style.css', 'text/css'],
 };
 const VALIDATE = { game: validateGame, builds: validateBuilds };

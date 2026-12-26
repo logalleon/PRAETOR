@@ -15,6 +15,7 @@ npm test
 - **Loadout:** pick parts and weapons, and change any stat in place. The panel shows cost, Draw, Threat, Overboost, active Role bonuses and why a build isn't legal.
 - **Catalog:** edit every part and weapon in a table. To add one, duplicate the closest match.
 - **Rules:** License caps and prices, the Overboost cap, the starting budget and the price formula.
+- **Combat:** set up players and enemy blocks, then play both sides on a hex map. You can place cover, attacks show their odds before you roll, and every step can be undone. Enemy stats are in the Catalog.
 - **Saved builds:** the table at the bottom updates with every edit and shows what each number was before.
 
 Stat edits stay on the page until you choose **Save to file**. Saving or deleting a build writes to its file straight away. If you or Claude Code change the files directly, the open page picks it up within a couple of seconds.
@@ -23,11 +24,16 @@ Stat edits stay on the page until you choose **Save to file**. Saving or deletin
 
 | File | What it is |
 |---|---|
-| `data/game.json` | Every part, weapon and rule number. The one file to balance. |
+| `data/game.json` | Every part, weapon, enemy and rule number. The one file to balance. |
 | `data/builds.json` | Saved builds. |
 | `sandbox/engine.js` | The rules, as pure functions. Used by the page, the report and the tests. |
+| `sandbox/combat.js` | The combat rules, as pure functions on a plain JSON battle. |
+| `sandbox/hex.js` | Hex grid math. |
+| `sandbox/combat-view.js` | The Combat tab. |
 | `sandbox/server.js` | Local server that reads and writes the data files. |
-| `sandbox/app.js` | The page. |
+| `sandbox/app.js` | The rest of the page. |
+| `DECISIONS.md` | What is settled, and what the simulator assumes. |
+| `TODOS.md` | Open questions and work to do. |
 
 ## What the numbers assume
 
@@ -39,7 +45,7 @@ Most stats and prices are still proposals. These rules are open too, and the san
 - The Threat cap applies to the whole mech. You can switch it to each item under Rules.
 - "Choose one weapon" bonuses go to the weapon that gains most, and apply to each of its attacks.
 
-Total damage is the sum of every weapon's attacks if they all hit, before armor. It leaves out conditional effects such as "if you haven't moved", which appear as text only.
+Damage is the most a build can deal in one turn, before armor: its two best weapons on a single target, with every attack hitting and average dice. Damage can be a number or dice, such as `"1d6"`. A turn has at most two Weapon System actions. It leaves out conditional effects such as "if you haven't moved", which appear as text only.
 
 ### Effects
 
@@ -49,8 +55,26 @@ A bonus or weapon can carry an `effects` list, which is what changes the numbers
 "effects": [{ "stat": "evasion", "add": 10 }]
 ```
 
-`stat` is one of `durability`, `armor`, `heatRes`, `explosiveRes`, `movement`, `evasion`, `underweight` or `damage`. A `damage` effect also needs `sizes`, such as `["Light"]`. Adding `"when": "underweight"` applies it only while a slot is underweight.
+`stat` is one of `durability`, `armor`, `heatRes`, `explosiveRes`, `electricRes`, `accuracy`, `targeting`, `scanning`, `overboostEvery`, `movement`, `evasion`, `underweight` or `damage`. A `damage` effect also needs `sizes`, such as `["Light"]`. Adding `"when": "underweight"` applies it only while a slot is underweight.
 
-## Toward a combat simulator
+A bonus with `"tactical": true` costs a Tactical action in combat. A weapon or enemy attack can have `"limited": 2` for two charges, `"opportunity": 1` or `2`, `"spread": 2`, and `"tags": ["Homing"]` or `["Arcing"]`. `"burst": 1` with `"falloff": 2` deals 2 damage to every other unit within 1 hex of the target.
 
-`assemble(game, build)` in `sandbox/engine.js` returns a complete unit: defenses, movement, evasion, Overboost, and each weapon with its type, range and damage per attack. A simulator can start from that, and enemy Praetors can be ordinary builds. It still needs the attack roll, turn order, a way to describe non-Praetor enemies, and structured versions of the conditional effects.
+### Enemies
+
+Enemies are in the `enemies` list. A `null` stat is undecided, and `"draft": true` marks a proposal. `"flying": true` lets it cross terrain and avoid melee. Evasion is a percentage in steps of 5. Entries in an enemy's `tactical` list can have a `kind` the simulator understands, `disengage` or `disrupt`. Without one, using it only spends the action.
+
+## Combat simulator
+
+A person controls both sides for now. The rules it follows, and the ones it had to assume, are in [DECISIONS.md](DECISIONS.md).
+
+Conditional effects such as "if you haven't moved" are not applied automatically. The unit panel lists them, and you apply them with the one-off attack adjustments or the GM controls.
+
+### Building on it
+
+- `createBattle(game, setup)` makes a battle from builds and enemy blocks.
+- `act(battle, action)` returns the battle after one action, or throws an error that says why it isn't allowed. It never changes the battle you pass in.
+- `actionsLeft`, `moveOptions`, `overboostOptions`, `disengageOptions`, `spreadOptions` and `previewAttack` tell you what a unit can do and its odds.
+
+When a move provokes an Opportunity attack, the battle stops with `battle.pending` set. Answer it with an `opportunity` or `pass` action. `pendingOffers(battle)` lists the choices.
+
+Enemy logic can sit on top: read the battle, choose an action, call `act`. The dice are stored in the battle, so the same seed and actions always give the same fight.

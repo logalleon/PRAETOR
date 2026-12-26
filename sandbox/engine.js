@@ -5,13 +5,34 @@
 export const ROLES = ['Testudo', 'Gladius', 'Velox', 'Corvus'];
 export const SIZES = ['Light', 'Medium', 'Heavy'];
 export const PART_TYPES = ['core', 'head', 'mountpoints', 'mobility'];
-export const DAMAGE_TYPES = ['Kinetic', 'Heat', 'Explosive'];
+export const DAMAGE_TYPES = ['Kinetic', 'Heat', 'Explosive', 'Electric'];
+
+/** Damage is a number, or dice such as "1d6" or "2d6+1". */
+export function parseDamage(value) {
+  if (Number.isFinite(value) && value >= 0) return { dice: 0, sides: 0, add: value };
+  const m = /^([1-9]\d*)d([1-9]\d*)(?:\+(\d+))?$/.exec(value);
+  return m && { dice: Number(m[1]), sides: Number(m[2]), add: Number(m[3] ?? 0) };
+}
+export function averageDamage(value) {
+  const { dice, sides, add } = parseDamage(value);
+  return (dice * (sides + 1)) / 2 + add;
+}
+const addDamage = (value, n) => {
+  const { dice, sides, add } = parseDamage(value);
+  return dice ? `${dice}d${sides}${add + n > 0 ? `+${add + n}` : ''}` : value + n;
+};
+const averageOf = (weapon) => sum(weapon.damage.map(averageDamage));
 
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 const money = (n) => `$${n.toLocaleString('en-US')}`;
 
 export const findPart = (game, id) => game.parts.find((p) => p.id === id);
 export const findWeapon = (game, id) => game.weapons.find((w) => w.id === id);
+/** What a unit is allowed in one turn: two actions, so at most two weapons. */
+export const ACTIONS_PER_TURN = 2;
+export const TACTICAL_KINDS = ['disengage', 'disrupt'];
+
+export const findEnemy = (game, id) => game.enemies?.find((e) => e.id === id);
 
 /** A weapon fits a slot of its own size or larger. Unique slots are fixed. */
 export function weaponFits(weapon, slot) {
@@ -96,6 +117,11 @@ export function assemble(game, build) {
     armor: core?.armor ?? 0,
     heatRes: core?.heatRes ?? 0,
     explosiveRes: core?.explosiveRes ?? 0,
+    electricRes: core?.electricRes ?? 0,
+    accuracy: 0, // each point is 5%
+    targeting: parts.head?.targeting ?? 1, // how many enemies it can Lock On to
+    scanning: parts.head?.scanning ?? 0, // how far away it picks up enemies it can't see
+    overboostEvery: rules.combat?.overboostEvery ?? 3,
     movement: mobility?.movement ?? 0,
     evasion: mobility?.evasion ?? 0,
     underweight: steps,
@@ -108,8 +134,8 @@ export function assemble(game, build) {
     if (e.stat === 'damage') {
       // "Choose one weapon": take the one that gains the most.
       const best = weapons.filter((w) => w.damage.length && e.sizes.includes(w.size))
-        .sort((a, b) => b.damage.length - a.damage.length || sum(b.damage) - sum(a.damage))[0];
-      if (best) best.damage = best.damage.map((d) => d + e.add);
+        .sort((a, b) => b.damage.length - a.damage.length || averageOf(b) - averageOf(a))[0];
+      if (best) best.damage = best.damage.map((d) => addDamage(d, e.add));
     } else stats[e.stat] += e.add;
   }
 
@@ -150,7 +176,8 @@ export function assemble(game, build) {
     burst: stats.movement + overboost,
     cost, budget, saved: budget - cost,
     threat, threatCap,
-    damage: sum(weapons.flatMap((w) => w.damage)),
+    // The most a turn can deal to one target: its two best weapons, with average dice.
+    damage: sum(weapons.map(averageOf).sort((a, b) => b - a).slice(0, ACTIONS_PER_TURN)),
     roleCounts, bonuses, traits, weapons,
   };
 }
@@ -169,12 +196,23 @@ export function validateGame(game) {
   };
   const checkEffects = (item, list) => {
     for (const e of list ?? []) {
-      const known = ['durability', 'armor', 'heatRes', 'explosiveRes', 'movement', 'evasion', 'underweight', 'damage'];
+      const known = ['durability', 'armor', 'heatRes', 'explosiveRes', 'electricRes', 'accuracy', 'targeting', 'scanning', 'overboostEvery', 'movement', 'evasion', 'underweight', 'damage'];
       if (!known.includes(e.stat) || !Number.isFinite(e.add)) errors.push(`${item.name}: bad effect ${JSON.stringify(e)}`);
       else if (e.stat === 'damage' && !Array.isArray(e.sizes)) errors.push(`${item.name}: a damage effect needs "sizes"`);
     }
   };
-  for (const item of [...game.parts, ...game.weapons]) {
+  // Weapons and enemy attacks can both be Limited and carry tags.
+  const checkUse = (w, name) => {
+    if (w.limited !== undefined && w.limited !== null && !(Number.isInteger(w.limited) && w.limited > 0)) errors.push(`${name}: "limited" must be a whole number, 1 or more`);
+    if (w.opportunity !== undefined && w.opportunity !== null && ![1, 2].includes(w.opportunity)) errors.push(`${name}: "opportunity" must be 1 or 2`);
+    if (w.spread !== undefined && w.spread !== null && !(Number.isInteger(w.spread) && w.spread > 0)) errors.push(`${name}: "spread" must be a whole number, 1 or more`);
+    const has = (v) => v !== undefined && v !== null;
+    if (has(w.burst) && !(Number.isInteger(w.burst) && w.burst > 0)) errors.push(`${name}: "burst" must be a whole number, 1 or more`);
+    if (has(w.falloff) && !(Number.isFinite(w.falloff) && w.falloff >= 0)) errors.push(`${name}: "falloff" must be a number, 0 or more`);
+    if (has(w.burst) !== has(w.falloff)) errors.push(`${name}: "burst" and "falloff" go together`);
+    if (w.tags !== undefined && !(Array.isArray(w.tags) && w.tags.every((t) => typeof t === 'string'))) errors.push(`${name}: "tags" must be a list of words`);
+  };
+  for (const item of [...game.parts, ...game.weapons, ...(game.enemies ?? [])]) {
     if (!item.id || !item.name) errors.push(`An item is missing its id or name: ${JSON.stringify(item).slice(0, 60)}`);
     if (seen.has(item.id)) errors.push(`Two items share the id "${item.id}"`);
     seen.add(item.id);
@@ -183,6 +221,8 @@ export function validateGame(game) {
     if (!PART_TYPES.includes(p.part)) { errors.push(`${p.name}: unknown part type "${p.part}"`); continue; }
     needNumbers(p, ['durability', 'threat', 'price', p.part === 'core' ? 'capacity' : 'draw']);
     if (p.part === 'core') needNumbers(p, ['armor', 'heatRes', 'explosiveRes', 'overboostMax']);
+    if (p.part === 'core' && p.electricRes !== undefined) needNumbers(p, ['electricRes']);
+    if (p.part === 'head') needNumbers(p, ['targeting', 'scanning'].filter((f) => p[f] !== undefined));
     if (p.part === 'mobility') needNumbers(p, ['movement', 'evasion']);
     if (p.role !== null && !ROLES.includes(p.role) && !(p.role === 'Any' && p.part === 'core')) errors.push(`${p.name}: unknown Role "${p.role}"`);
     if (!Array.isArray(p.traits) || !Array.isArray(p.bonuses)) errors.push(`${p.name}: needs "traits" and "bonuses" lists`);
@@ -196,11 +236,28 @@ export function validateGame(game) {
     needNumbers(w, ['range', 'threat', 'price']);
     if (![...SIZES, 'Unique'].includes(w.size)) errors.push(`${w.name}: unknown size "${w.size}"`);
     if (w.type !== null && !DAMAGE_TYPES.includes(w.type)) errors.push(`${w.name}: unknown damage type "${w.type}"`);
-    if (!Array.isArray(w.damage) || w.damage.some((d) => !Number.isFinite(d) || d < 0)) errors.push(`${w.name}: damage must be a list of numbers, one per attack`);
+    if (!Array.isArray(w.damage) || w.damage.some((d) => !parseDamage(d))) errors.push(`${w.name}: damage must be a list of numbers or dice like 1d6, one per attack`);
     checkEffects(w, w.effects);
+    checkUse(w, w.name);
+  }
+  // Enemies may have undecided stats, stored as null.
+  for (const e of game.enemies ?? []) {
+    const undecided = (v) => v === null || v === undefined;
+    needNumbers(e, ['durability', 'movement', 'evasion', 'armor', 'heatRes', 'explosiveRes', 'electricRes', 'targeting', 'scanning'].filter((f) => !undecided(e[f])));
+    if (!undecided(e.threat) && !Number.isFinite(e.threat)) errors.push(`${e.name}: "threat" must be a number`);
+    if (e.evasion % 5) errors.push(`${e.name}: enemy Evasion goes in steps of 5%`);
+    for (const t of e.tactical ?? []) if (!t.name || (t.kind && !TACTICAL_KINDS.includes(t.kind))) errors.push(`${e.name}: bad tactical action ${JSON.stringify(t)}`);
+    if (!Array.isArray(e.attacks)) { errors.push(`${e.name}: needs an "attacks" list`); continue; }
+    for (const a of e.attacks) {
+      if (!undecided(a.range)) needNumbers({ ...a, name: `${e.name}, ${a.name}` }, ['range']);
+      checkUse(a, `${e.name}, ${a.name}`);
+      if (!DAMAGE_TYPES.includes(a.type)) errors.push(`${e.name}, ${a.name}: unknown damage type "${a.type}"`);
+      if (!Array.isArray(a.damage) || a.damage.some((d) => !parseDamage(d))) errors.push(`${e.name}, ${a.name}: damage must be a list of numbers or dice like 1d6, one per attack`);
+    }
   }
   const r = game.rules;
   needNumbers({ name: 'Rules', ...r }, ['startingBudget', 'overboostCap', 'coreCountsAs']);
+  if (r.combat) needNumbers({ name: 'Rules', ...r.combat }, ['overboostEvery', 'lockOnBonus', 'unarmedDamage', 'partialCoverEvasion', 'enemyScanning'].filter((k) => r.combat[k] !== undefined));
   if (!['mech', 'item'].includes(r.threatCapScope)) errors.push('Rules: threatCapScope must be "mech" or "item"');
   if (!Array.isArray(r.licenses) || !r.licenses.length) errors.push('Rules: needs a list of licenses');
   if (!r.pricing?.weapon || !r.pricing?.threat) errors.push('Rules: needs a pricing section');

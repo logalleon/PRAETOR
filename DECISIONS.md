@@ -1,0 +1,237 @@
+# Decisions
+
+What Logan has settled about the game and the combat simulator. Open questions and work to do are in [TODOS.md](TODOS.md).
+
+When a decision changes, edit its entry and date it. **Assumptions** are choices the simulator had to make to run. They hold until Logan confirms or replaces them.
+
+## Combat simulator
+
+*2026-12-26*
+
+- The simulator lives in this repo and builds on the base rules and the loadout sandbox.
+- It is played on a **hex grid**.
+- **Stage 1:** a person controls both sides.
+- **Stage 2:** Logan writes a small set of rules, and game logic runs the enemy side so Logan can focus on the players.
+
+## Turn order
+
+*2026-12-26*
+
+- Each player and each enemy block rolls a **d20**. Highest goes first.
+- There are no bonuses to this roll for now.
+
+## Enemy blocks
+
+*2026-12-26*
+
+- Enemies act as a **block**. For example, two Unmanned Combatant Assault Mechs (UCAMs) can be one block and three stationary cannons another.
+- Within a block, enemies attack in whatever order the GM thinks is best against the players.
+- Once a block is established, it **can't be broken up**.
+
+## Attack rolls and Evasion
+
+*2026-12-26*
+
+| Attacker | Rolls | Hits when |
+|---|---|---|
+| Player | d20 + Accuracy bonuses | the total **beats** the enemy's Evasion |
+| Enemy | d100 | the roll **beats** the player's Evasion |
+
+- Enemy Evasion is written as a percentage in 5% steps. Each step is one face of a d20, so Evasion 10% counts as 2 and is hit on a 3 or more.
+- Beating Evasion replaced "match or exceed" the same day, for both sides. An Evasion of 10% now means a 10% chance to be missed.
+- One point of Accuracy is worth 5%: 1 on a player's d20, or 5 on an enemy's d100.
+- Player Evasion is a percentage, so it can be much finer.
+
+## Action economy
+
+*2026-12-26*
+
+Each turn, players and enemies alike can take:
+
+- one **Mobility** or **Weapon System** action, and
+- one **Tactical** or **Weapon System** action.
+
+So a turn is at most two actions, with at most one Mobility and one Tactical among them.
+
+### Mobility
+
+- **Move:** up to your Movement in hexes. You can interrupt it to fire, such as move 2, shoot, move 2.
+- **Overboost:** up to Overboost + Movement hexes in a straight line. It can't be interrupted, and you don't have to go the full distance.
+- After an Overboost, set a d6 to 3. Lower it by 1 each turn. When it is gone, you can Overboost again. Some Praetor frames can shorten this.
+
+### Weapon System
+
+- Use a weapon on one mount point. The same weapon can't be fired twice in a turn.
+- **Limited N:** the weapon has N charges, tracked with a die from the start of combat. They come back only with a **Resupply**, usually after combat or from some special frames.
+
+### Tactical
+
+- Any Praetor frame bonus marked **Tactical**.
+- **Lock On:** +2 Accuracy (10%) against one enemy. It lasts, so you do it once per enemy, and again to change targets. You can hold as many locks as your Head's **Targeting** value.
+- **Disrupt:** clears Lock On. Both sides can have it, but typically only higher-Threat enemies do.
+- **Disengage:** move 2 without triggering Opportunity weapons. Seen so far on the Light Mars-Model UCAM.
+
+## Scanning, Homing, Cover and Flying
+
+*2026-12-26*
+
+- **Scanning X** is a Head stat. The unit picks up enemies within X hexes, even ones it can't see.
+- **Homing** weapons can fire at any enemy that has been picked up and is in range, seen or not. A unit can pick up an enemy, move toward it, then fire.
+- **Full cover** is something like a large wall. It blocks direct shots from every weapon.
+- **Homing** and **Arcing** weapons can still hit behind full cover, unless something like a ceiling is in the way. This replaces the earlier rule that Homing can't.
+- **Railguns** can pierce most full cover, with a damage falloff. They are very high Threat, late-game weapons.
+- **Partial cover** gives +20% Evasion.
+- Enemies have **Scanning 10** unless their stat block says otherwise.
+- **Fliers** can pass over terrain, and melee can't hit them.
+- Homing can be fired **from Cover**, as long as the path the shot flies isn't longer than its range.
+
+## Opportunity
+
+*2026-12-26*
+
+- Weapons such as shotguns and melee weapons have **Opportunity 1** or **Opportunity 2**. The number is how close an enemy has to be to trigger it.
+- When an enemy moves past a unit with such a weapon, that unit may attack it. Only **moving away** triggers it.
+- Like attacks of opportunity in D&D, this can happen only once each round.
+
+## Spread
+
+*2026-12-26*
+
+- A **Spread** weapon hits a triangle in front of it. Spread 2 covers three hexes, so up to three enemies.
+- Roll once for damage, and roll separately against each enemy's Evasion.
+
+> **HAS Medium Weight Tactical Shotgun**
+> Size: Medium
+> Range: 2
+> Spread: 2
+> Opportunity: 2
+> Damage: 1d6 Kinetic
+> Threat: 2
+> Price: $3,500
+
+## Burst and explosives
+
+*2026-12-26*
+
+- **Burst N:** also hits everything within N hexes of the target for falloff damage. "Damage 4/2" means 4 on the target hex and 2 around it.
+- **Explosions hurt your own side too.** That is their risk.
+- **Explosives that are evaded still deal half damage**, rounded down. For 4/2, that is 2/1.
+
+> **Cortez HE Grenade**
+> Range: 4
+> Arcing
+> Limited: 3
+> Damage: 4/2 Explosive
+> Burst: 1
+> Size: Light
+> Threat: 1
+> Price: $3,000
+
+## Conditions
+
+*2026-12-26*
+
+| Condition | Effect |
+|---|---|
+| Stunned | No actions. The unit skips a turn. |
+| Immobilized | Can't move. |
+| Jammed | Can't use weapon systems. Kinetic melee weapons, unarmed melee and some system-specific kinetic actions still work. |
+
+## Enemy Threat
+
+*2026-12-26*
+
+- Enemies have a Threat rating, as players do.
+- A fair fight matches total Threat **and takes the number of units into account**.
+- Against a party of new Threat 0 players, either of these is fair:
+  - four Threat 0 UCAMs
+  - one Threat 1 UCAM and two drones at Threat -1/2 each
+- Some enemies have slightly negative Threat, because they have 0 Evasion and usually die in one hit.
+
+## Enemy stat blocks
+
+*2026-12-26*
+
+"Nil" means none, stored as 0. In the data, `null` means "not decided yet". Enemies marked `"draft": true` in `data/game.json` are proposals, not decisions.
+
+> **Cortez United Light Kinetic Cannon** (stationary)
+> Threat: 0
+> Movement: Nil
+> Durability: 3
+> Armor and all resistances: Nil
+> Evasion: 0
+>
+> **Attacks**
+> *Kinetic Rounds:* Range 8, Damage 2 Kinetic
+
+> **Hylex Adaptive Systems Light Mars-Model Kinetic UCAM**
+> Mobility: 4
+> Durability: 12
+> Armor and all resistances: Nil
+> Evasion: 10%
+> Scanning: 10
+>
+> **Weapons**
+> *Light Rifle:* Range 6, Damage 3 Kinetic
+> *Shoulder Light Seeking Missiles:* Range 8, Damage 2 Kinetic, Homing
+>
+> **Tactical**
+> *Disengage:* Move 2 without triggering Opportunity weapons
+
+> **Cortez United Aerial Assault Drone**
+> Threat: -1/2
+> Movement: 6 Flying
+> Durability: 1
+> Armor and all resistances: Nil
+> Evasion: 0
+>
+> **Weapons**
+> *Light Machine Gun:* Range 5, Damage 1 Kinetic
+
+## Assumptions in the simulator
+
+Each of these is easy to change. They are not Logan's decisions yet.
+
+### Turns
+
+1. **Turn order is rolled once**, at the start of the fight. Ties roll again.
+2. **The Overboost die drops at the start of that unit's turn.** Used in round 1, Overboost is ready again in round 4.
+3. **A weapon with two attacks is one Weapon System action**, and the attacks can have different targets.
+4. **A Limited charge is spent per action**, not per attack.
+5. **Going over your Targeting value drops the oldest lock.** Lock On needs an enemy you can see or have picked up.
+6. **Disrupt clears every lock held against the unit that uses it.**
+7. **Conditions last through the unit's next turn.** The GM puts them on and takes them off.
+8. **Units in a block can interleave** their actions.
+
+### Cover and sight
+
+9. **Full cover** is a whole hex that blocks movement and line of sight. Units don't block sight, and sight has no range limit.
+10. **Homing flies around full cover, and Arcing goes over it.** A Homing shot needs a path no longer than its range. Both need a target the unit can see or has picked up. There are no ceilings yet.
+11. **Partial cover can be walked through.** It helps a unit standing in it or with it right in front, against every ranged attack, Homing and Arcing included. It doesn't help against melee.
+12. **Units block movement**, friend or foe, for fliers too. Fliers can cross full cover but can't stop on it.
+
+### Opportunity and Spread
+
+13. **"Moving away" means a step that starts within the weapon's Opportunity number and ends further from its owner.** Circling at the same distance is safe. The attack comes before the step.
+14. **Each unit gets one Opportunity attack per round**, whatever weapons it has. It is optional, doesn't use up the unit's own turn, and makes a single attack. A Spread weapon still hits its whole triangle.
+15. **Overboost triggers it. Disengage and GM moves don't.**
+16. **Moves take the shortest route**, and the safest of the shortest ones.
+17. **A Spread triangle can point any way**, with its first hex next to the attacker. It never hits the attacker's own side. Cover is checked for each target.
+
+### Explosives
+
+18. **The half-damage rule covers every Explosive weapon**, so it also applies to the Harrier, the Sparrow Micro-Missiles and the Swarm Rack.
+19. **Everyone in a Burst has their own attack roll.** That includes the attacker, if it is close enough. Full cover shields units from the blast.
+20. **Resistance comes off after halving.** An evaded explosive can be reduced to 0, but a hit still deals at least 1.
+21. **A Burst weapon has to target an enemy**, not an empty hex.
+
+### Stats
+
+22. **Enemies have a Targeting value too**, 1 unless their stat block says otherwise. Player Heads have proposed Targeting and Scanning values.
+23. **Every Praetor has an unarmed attack** for 1 kinetic damage at range 1, without Opportunity. Enemies don't have one unless it is listed.
+24. **All melee weapons have Opportunity 1.** The Harrier Homing Launcher is the only player weapon with Homing.
+25. **Four proposed Role bonuses are marked Tactical:** Shared telemetry, Soft jam, Lead the way and Anchor line.
+26. **Damage:** Armor reduces kinetic hits, and each resistance reduces its own type. A hit always deals at least 1.
+27. **Destroyed at 0 Durability.** The fight ends when one side has nobody left.
+28. **Fair on paper** means equal total Threat and a number of units within one of each other. This fits both of Logan's examples for a party of four.
+29. **The Light Mars-Model UCAM is Threat 0**, like the UCAMs in the first example.

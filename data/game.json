@@ -4,6 +4,13 @@
     "overboostCap": 4,
     "coreCountsAs": 2,
     "threatCapScope": "mech",
+    "combat": {
+      "overboostEvery": 3,
+      "lockOnBonus": 2,
+      "unarmedDamage": 1,
+      "partialCoverEvasion": 20,
+      "enemyScanning": 10
+    },
     "licenses": [
       {
         "name": "I",
@@ -186,7 +193,8 @@
         {
           "count": 2,
           "name": "Shared telemetry",
-          "text": "Once per turn, give an ally within 3 hexes +10% evasion until your next turn."
+          "text": "Once per turn, give an ally within 3 hexes +10% evasion until your next turn.",
+          "tactical": true
         },
         {
           "count": 4,
@@ -286,6 +294,8 @@
       "role": "Velox",
       "draw": 1,
       "durability": 1,
+      "targeting": 1,
+      "scanning": 8,
       "threat": 0,
       "price": 2000,
       "traits": [],
@@ -305,6 +315,8 @@
       "role": "Testudo",
       "draw": 2,
       "durability": 3,
+      "targeting": 1,
+      "scanning": 6,
       "threat": 0,
       "price": 2000,
       "traits": [],
@@ -324,6 +336,8 @@
       "role": "Gladius",
       "draw": 2,
       "durability": 1,
+      "targeting": 2,
+      "scanning": 12,
       "threat": 0,
       "price": 2000,
       "traits": [],
@@ -343,6 +357,8 @@
       "role": "Corvus",
       "draw": 1,
       "durability": 2,
+      "targeting": 2,
+      "scanning": 10,
       "threat": 0,
       "price": 2000,
       "traits": [],
@@ -350,7 +366,8 @@
         {
           "count": 2,
           "name": "Soft jam",
-          "text": "Once per turn, choose an enemy within 6 hexes. It loses 10% evasion against the next attack."
+          "text": "Once per turn, choose an enemy within 6 hexes. It loses 10% evasion against the next attack.",
+          "tactical": true
         }
       ]
     },
@@ -362,6 +379,8 @@
       "role": null,
       "draw": 1,
       "durability": 2,
+      "targeting": 1,
+      "scanning": 8,
       "threat": 0,
       "price": 1500,
       "traits": [],
@@ -375,6 +394,8 @@
       "role": "Gladius",
       "draw": 2,
       "durability": 2,
+      "targeting": 2,
+      "scanning": 10,
       "threat": 2,
       "price": 4000,
       "traits": [
@@ -399,6 +420,8 @@
       "role": "Velox",
       "draw": 1,
       "durability": 1,
+      "targeting": 3,
+      "scanning": 12,
       "threat": 3,
       "price": 5500,
       "traits": [
@@ -672,7 +695,8 @@
         {
           "count": 2,
           "name": "Lead the way",
-          "text": "Once per turn, an ally within 3 hexes gains 1 movement on its next turn."
+          "text": "Once per turn, an ally within 3 hexes gains 1 movement on its next turn.",
+          "tactical": true
         }
       ]
     },
@@ -739,7 +763,8 @@
         {
           "count": 2,
           "name": "Anchor line",
-          "text": "Once per turn, pull an ally or enemy within 3 hexes 1 hex toward you."
+          "text": "Once per turn, pull an ally or enemy within 3 hexes 1 hex toward you.",
+          "tactical": true
         }
       ]
     }
@@ -771,6 +796,7 @@
       "damage": [
         3
       ],
+      "opportunity": 1,
       "threat": 0,
       "price": 1000,
       "effect": ""
@@ -804,6 +830,27 @@
       "threat": 2,
       "price": 3000,
       "effect": "The target can't Overboost and loses 1 movement on its next turn."
+    },
+    {
+      "id": "he-grenade",
+      "name": "HE Grenade",
+      "manufacturer": "Cortez United",
+      "size": "Light",
+      "type": "Explosive",
+      "range": 4,
+      "melee": false,
+      "damage": [
+        4
+      ],
+      "falloff": 2,
+      "burst": 1,
+      "limited": 3,
+      "tags": [
+        "Arcing"
+      ],
+      "threat": 1,
+      "price": 3000,
+      "effect": ""
     },
     {
       "id": "r-4-service-rifle",
@@ -846,6 +893,7 @@
       "damage": [
         5
       ],
+      "opportunity": 1,
       "threat": 0,
       "price": 1500,
       "effect": ""
@@ -874,6 +922,23 @@
       ]
     },
     {
+      "id": "medium-weight-tactical-shotgun",
+      "name": "Medium Weight Tactical Shotgun",
+      "manufacturer": "Hylex (HAS)",
+      "size": "Medium",
+      "type": "Kinetic",
+      "range": 2,
+      "melee": false,
+      "damage": [
+        "1d6"
+      ],
+      "spread": 2,
+      "opportunity": 2,
+      "threat": 2,
+      "price": 3500,
+      "effect": ""
+    },
+    {
       "id": "harrier-homing-launcher",
       "name": "Harrier Homing Launcher",
       "manufacturer": "Hylex (HAS)",
@@ -883,6 +948,9 @@
       "melee": false,
       "damage": [
         4
+      ],
+      "tags": [
+        "Homing"
       ],
       "threat": 2,
       "price": 3500,
@@ -929,6 +997,7 @@
       "damage": [
         7
       ],
+      "opportunity": 1,
       "threat": 0,
       "price": 2500,
       "effect": ""
@@ -975,6 +1044,7 @@
       "damage": [
         9
       ],
+      "opportunity": 1,
       "threat": 3,
       "price": 6000,
       "effect": "Pushes the target 2 hexes."
@@ -990,9 +1060,207 @@
       "damage": [
         6
       ],
+      "opportunity": 1,
       "threat": 0,
       "price": 0,
       "effect": "Integrated into the Mantle Arm. Its price and Threat are part of the arm."
+    }
+  ],
+  "enemies": [
+    {
+      "id": "light-kinetic-cannon",
+      "name": "Light Kinetic Cannon",
+      "manufacturer": "Cortez United",
+      "threat": 0,
+      "durability": 3,
+      "movement": 0,
+      "evasion": 0,
+      "armor": 0,
+      "heatRes": 0,
+      "explosiveRes": 0,
+      "electricRes": 0,
+      "targeting": 1,
+      "scanning": null,
+      "attacks": [
+        {
+          "name": "Kinetic Rounds",
+          "type": "Kinetic",
+          "range": 8,
+          "melee": false,
+          "damage": [
+            2
+          ]
+        }
+      ],
+      "tactical": [],
+      "note": "Stationary."
+    },
+    {
+      "id": "ucam",
+      "name": "Light Mars-Model Kinetic UCAM",
+      "manufacturer": "Hylex (HAS)",
+      "threat": 0,
+      "durability": 12,
+      "movement": 4,
+      "evasion": 10,
+      "armor": 0,
+      "heatRes": 0,
+      "explosiveRes": 0,
+      "electricRes": 0,
+      "targeting": 1,
+      "scanning": 10,
+      "attacks": [
+        {
+          "name": "Light Rifle",
+          "type": "Kinetic",
+          "range": 6,
+          "melee": false,
+          "damage": [
+            3
+          ]
+        },
+        {
+          "name": "Shoulder Light Seeking Missiles",
+          "type": "Kinetic",
+          "range": 8,
+          "melee": false,
+          "damage": [
+            2
+          ],
+          "tags": [
+            "Homing"
+          ]
+        }
+      ],
+      "tactical": [
+        {
+          "name": "Disengage",
+          "kind": "disengage",
+          "distance": 2,
+          "text": "Move 2 without triggering Opportunity weapons."
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "drone",
+      "name": "Aerial Assault Drone",
+      "manufacturer": "Cortez United",
+      "threat": -0.5,
+      "durability": 1,
+      "movement": 6,
+      "flying": true,
+      "evasion": 0,
+      "armor": 0,
+      "heatRes": 0,
+      "explosiveRes": 0,
+      "electricRes": 0,
+      "targeting": 1,
+      "scanning": null,
+      "attacks": [
+        {
+          "name": "Light Machine Gun",
+          "type": "Kinetic",
+          "range": 5,
+          "melee": false,
+          "damage": [
+            1
+          ]
+        }
+      ],
+      "tactical": [],
+      "note": ""
+    },
+    {
+      "id": "ucam-heavy",
+      "name": "Heavy Vulcan-Model UCAM",
+      "manufacturer": "Cortez United",
+      "threat": 1,
+      "durability": 16,
+      "movement": 3,
+      "evasion": 5,
+      "armor": 1,
+      "heatRes": 0,
+      "explosiveRes": 0,
+      "electricRes": 0,
+      "targeting": 1,
+      "scanning": null,
+      "attacks": [
+        {
+          "name": "Heavy Rifle",
+          "type": "Kinetic",
+          "range": 6,
+          "melee": false,
+          "damage": [
+            4
+          ]
+        },
+        {
+          "name": "Breaching Hammer",
+          "type": "Kinetic",
+          "range": 1,
+          "melee": true,
+          "damage": [
+            5
+          ],
+          "opportunity": 1
+        }
+      ],
+      "tactical": [],
+      "note": "",
+      "draft": true
+    },
+    {
+      "id": "ucam-disruptor",
+      "name": "Mercury-Model Disruptor UCAM",
+      "manufacturer": "Mesmer",
+      "threat": 2,
+      "durability": 14,
+      "movement": 4,
+      "evasion": 15,
+      "armor": 0,
+      "heatRes": 0,
+      "explosiveRes": 0,
+      "electricRes": 0,
+      "targeting": 2,
+      "scanning": 12,
+      "attacks": [
+        {
+          "name": "Arc Projector",
+          "type": "Electric",
+          "range": 5,
+          "melee": false,
+          "damage": [
+            3
+          ]
+        },
+        {
+          "name": "Jamming Dart",
+          "type": "Electric",
+          "range": 6,
+          "melee": false,
+          "damage": [
+            1
+          ],
+          "limited": 2,
+          "effect": "On a hit, the target is Jammed."
+        }
+      ],
+      "tactical": [
+        {
+          "name": "Disrupt",
+          "kind": "disrupt",
+          "text": "Clear every Lock On held against this unit."
+        },
+        {
+          "name": "Disengage",
+          "kind": "disengage",
+          "distance": 2,
+          "text": "Move 2 without triggering Opportunity weapons."
+        }
+      ],
+      "note": "",
+      "draft": true
     }
   ]
 }

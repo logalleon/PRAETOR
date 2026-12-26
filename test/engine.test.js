@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { assemble, formulaPrice, validateGame, validateBuilds, weaponFits } from '../sandbox/engine.js';
+import { assemble, averageDamage, parseDamage, formulaPrice, validateGame, validateBuilds, weaponFits } from '../sandbox/engine.js';
 
 // A small fixed ruleset, so these tests keep passing while the real data is rebalanced.
 const part = (id, type, extra) => ({ id, name: id, part: type, role: null, durability: 2, threat: 0, price: 1000, traits: [], bonuses: [], ...extra });
@@ -126,4 +126,16 @@ test('the real data files are valid', async () => {
   const read = async (n) => JSON.parse(await readFile(new URL(`../data/${n}.json`, import.meta.url), 'utf8'));
   assert.deepEqual(validateGame(await read('game')), []);
   assert.deepEqual(validateBuilds(await read('builds')), []);
+});
+
+test('damage can be dice, and bonuses add to them', () => {
+  assert.deepEqual([averageDamage(4), averageDamage('1d6'), averageDamage('2d6+1')], [4, 3.5, 8]);
+  for (const bad of ['d6', '1d0', '1d6+', '6', -1, null]) assert.equal(parseDamage(bad), null, String(bad));
+  const g = makeGame();
+  g.weapons[0].damage = ['1d6'];
+  const u = assemble(g, build());
+  assert.deepEqual(u.weapons.map((w) => w.damage), [['1d6+1'], ['1d6']]);
+  assert.equal(u.damage, 8);
+  g.weapons[0].damage = ['lots'];
+  assert.equal(validateGame(g).length, 1);
 });
