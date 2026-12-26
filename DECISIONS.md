@@ -191,6 +191,8 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 - There are at most 6 to 8 styles, and one is always **Unique**: a specific pilot with their own paragraph.
 - A **Ravager** goes for someone in the open instead of a target behind full cover.
 - The simulator can run the enemy side by these styles, and enemies can still be played by hand.
+- **Enemies always know where the players are**, because a GM controls them. The exception is simple machines such as turrets and drones, which patrol or scan until something alerts them.
+- **Stealth missions** are an idea for later.
 - The draft is in [ENEMY_STYLES.md](ENEMY_STYLES.md).
 
 ## Enemy Threat
@@ -315,7 +317,7 @@ Each of these is easy to change. They are not Logan's decisions yet.
 
 ### Enemy logic
 
-33. **Enemies know where every player is**, and know their Armor, Evasion and Durability. They still need sight or Scanning to attack.
+33. **Alerted enemies also know the players' Armor, Evasion and Durability.** They still need sight or Scanning to attack. A patrol is alerted when a player comes within its Scanning, cover or not, or attacks it, and it wakes its whole block. The cannon and the drone patrol.
 34. **Each step is chosen fresh.** A unit compares whole turns from every hex it can reach, then takes the first step of the best one. It doesn't plan past the current turn.
 35. **The unit closest to a player goes first** in its block, and the others can act in between.
 36. **Enemies take any Opportunity attack that can do damage.**

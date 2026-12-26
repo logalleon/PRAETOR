@@ -16,7 +16,7 @@ const percent = (x) => `${Math.round(x * 100)}%`;
 const MAPS = { small: ['Small', 11, 9], medium: ['Medium', 15, 11], large: ['Large', 21, 15] };
 const STEP_MS = 450; // the pause between automatic enemy actions
 const NO_ADJUST = { roll: 0, damage: 0, range: 0 };
-const STORE = 'praetor-combat-8';
+const STORE = 'praetor-combat-9';
 
 /** `ctx` gives the page's current game and builds, and its render and toast. */
 export function createCombatView(ctx) {
@@ -107,7 +107,7 @@ export function createCombatView(ctx) {
     const missing = missingStats(e);
     if (missing.length) return `<span class="over">Needs ${esc(missing.join(', '))}</span>`;
     const attacks = e.attacks.map((a) => `${esc(a.name)} ${a.damage.join(' + ')} ${esc(a.type)}, ${a.melee ? 'melee' : `range ${a.range}`}`).join('; ');
-    return `${e.draft ? 'Draft. ' : ''}${e.unique ? 'Unique. ' : ''}${e.style ? `${STYLES[e.style].name}. ` : ''}Threat ${e.threat ?? 'not set'}, Durability ${e.durability}, Evasion ${e.evasion}%, Move ${e.movement}${e.flying ? ' Flying' : ''}. ${attacks}`;
+    return `${e.draft ? 'Draft. ' : ''}${e.unique ? 'Unique. ' : ''}${e.style ? `${STYLES[e.style].name}. ` : ''}${e.patrols ? 'Patrols. ' : ''}Threat ${e.threat ?? 'not set'}, Durability ${e.durability}, Evasion ${e.evasion}%, Move ${e.movement}${e.flying ? ' Flying' : ''}. ${attacks}`;
   }
 
   function setupView() {
@@ -227,6 +227,7 @@ export function createCombatView(ctx) {
     ];
     return `<div class="verdict"><h2>${esc(unit.name)}</h2><span>${player ? 'Player' : esc(battle.groups.find((g) => g.id === unit.group).name)}</span></div>
       <dl class="stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+      ${unit.alerted ? '' : `<p class="hint">On patrol. It is alerted when a player comes within ${unit.scanning} hexes or attacks it.</p>`}
       ${unit.failed && alive(unit) ? '<p class="over">Failing. It explodes the next time it drops to 0.</p>' : ''}
       ${canAct ? `<p class="actions-left"><b>${spent} of 2 actions left</b></p>
         <div class="modes"><span class="label">Mobility</span><div class="chips">${action('move', unit.movement ? `Move, ${left} left` : "Can't move", mobilityProblem(unit, 'move'))}

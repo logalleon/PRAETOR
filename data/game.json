@@ -1092,7 +1092,8 @@
       ],
       "tactical": [],
       "note": "Stationary.",
-      "style": "sentinel"
+      "style": "sentinel",
+      "patrols": true
     },
     {
       "id": "ucam",
@@ -1170,7 +1171,8 @@
       ],
       "tactical": [],
       "note": "",
-      "style": "swarm"
+      "style": "swarm",
+      "patrols": true
     },
     {
       "id": "ucam-heavy",

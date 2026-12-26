@@ -15,6 +15,12 @@ Unless its style says otherwise, an enemy:
 3. Avoids explosions that would catch its own side.
 4. Breaks ties by picking the closest target.
 
+## Patrols
+
+UCAMs, manned mechs and other smart enemies always know where the players are. Mechs dropping into a warzone get noticed, and long-range sensors pick them up.
+
+Turrets, drones and other simple machines don't. They patrol, or just scan if they can't move, until a player comes within their Scanning range or attacks them. That alerts their whole block, which then follows its style for the rest of the fight. A GM can choose any patrol path. The simulator walks them 3 hexes to each side of where they started.
+
 ## The styles
 
 ### Ravager

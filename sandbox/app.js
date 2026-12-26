@@ -247,7 +247,7 @@ function enemyCatalogView() {
   return `<div class="head">${catalogTabs('enemy')}<p>Enemy Evasion goes in steps of 5%. Leave a number blank if it isn't decided.</p></div>
     <div class="rules">${(state.game.enemies ?? []).map((e) => `<div class="item">
       <div class="row">${field(e, 'name', 'name', 'wide')}${field(e, 'manufacturer', 'manufacturer')}
-        <button data-act="unique" data-id="${e.id}" data-key="unique-${e.id}" aria-pressed="${Boolean(e.unique)}" title="A named pilot, whose mech can fail or explode at 0 Durability">Unique</button><button data-act="copy" data-id="${e.id}">Duplicate</button><button data-act="delete-item" data-id="${e.id}">Delete</button></div>
+        <button data-act="unique" data-id="${e.id}" data-key="unique-${e.id}" aria-pressed="${Boolean(e.unique)}" title="A named pilot, whose mech can fail or explode at 0 Durability">Unique</button><button data-act="patrols" data-id="${e.id}" data-key="patrols-${e.id}" aria-pressed="${Boolean(e.patrols)}" title="A simple machine that patrols until a player comes within its Scanning or attacks it">Patrols</button><button data-act="copy" data-id="${e.id}">Duplicate</button><button data-act="delete-item" data-id="${e.id}">Delete</button></div>
       <p class="hint">${e.draft ? 'Draft stats. ' : ''}${e.flying ? 'Flying. ' : ''}${esc(e.note)}</p>
       <div class="fields">${FIELDS.enemy.map((f) => field(e, f, f)).join('')}</div>
       ${e.attacks.map((a, i) => `<div class="fields attack">${FIELDS.attack.map((f) => field(e, `attacks.${i}.${f}`, f, ['name', 'tags'].includes(f) ? 'w2' : '')).join('')}
@@ -437,6 +437,13 @@ function restore(before, buildBefore = state.build) {
   return () => { state.game = before; state.build = buildBefore; render(); };
 }
 
+function toggleEnemy(id, flag) {
+  const enemy = findEnemy(state.game, id);
+  if (enemy[flag]) delete enemy[flag];
+  else enemy[flag] = true;
+  render();
+}
+
 const combat = createCombatView({
   game: () => state.game,
   builds: () => state.builds,
@@ -498,12 +505,8 @@ const actions = {
     render();
     toast(`Added ${name}. Rename it in the Catalog.`);
   },
-  unique: (id) => {
-    const enemy = findEnemy(state.game, id);
-    if (enemy.unique) delete enemy.unique;
-    else enemy.unique = true;
-    render();
-  },
+  unique: (id) => toggleEnemy(id, 'unique'),
+  patrols: (id) => toggleEnemy(id, 'patrols'),
   'add-attack': (id) => {
     findEnemy(state.game, id).attacks.push({ name: 'New attack', type: 'Kinetic', range: null, melee: false, damage: [] });
     render();

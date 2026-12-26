@@ -294,6 +294,8 @@ function makeUnit(stats, extra) {
     license: stats.licenseLevel ?? stats.license ?? 1,
     unique: Boolean(stats.unique),
     style: stats.style ?? null, // how the enemy logic plays it
+    patrols: Boolean(stats.patrols), // a simple machine that doesn't know where the players are
+    alerted: !stats.patrols, // until something alerts it
     post: null, // where it started the fight
     failed: false, // a player's or Unique mech can survive 0 Durability once
     cooldown: 0, // the d6: Overboost is ready again at 0
@@ -450,6 +452,7 @@ function walk(battle, { unit: id, path, verb, passed }) {
     unit.hex = left.shift();
     if (verb === 'moved') unit.moved++;
     steps++;
+    raiseAlarms(battle); // passing through is enough to be noticed
   }
   if (steps) battle.log.push({ kind: 'move', side: unit.side, text: `${unit.name} ${verb} ${plural(steps, 'hex')}` });
 }
@@ -458,6 +461,19 @@ function walk(battle, { unit: id, path, verb, passed }) {
 export function pendingOffers(battle) {
   if (!battle.pending) return [];
   return opportunities(battle, findUnit(battle, battle.pending.unit), findUnit(battle, battle.pending.unit).hex, battle.pending.path[0]).filter((o) => !battle.pending.passed.includes(o.unit));
+}
+
+/** A patrolling machine wakes up when a player comes within its Scanning or attacks it, and so does the rest of its block. */
+function raiseAlarms(battle) {
+  if (battle.phase !== 'fight') return;
+  for (const group of battle.groups) {
+    const asleep = unitsIn(battle, group).filter((u) => alive(u) && !u.alerted);
+    const spotted = asleep.length && unitsIn(battle, group).some((u) => u.attacked
+      || (alive(u) && !u.alerted && battle.units.some((t) => t.side !== u.side && alive(t) && distance(u.hex, t.hex) <= u.scanning)));
+    if (!spotted) continue;
+    for (const u of asleep) u.alerted = true;
+    battle.log.push({ kind: 'roll', side: group.side, text: `${group.name} is alerted` });
+  }
 }
 
 /** Deal damage. Follow it with settle(), once everyone caught in the same attack has taken theirs. */
@@ -548,6 +564,7 @@ function blast(battle, unit, weaponIndex, hex, adjust) {
 /** Roll to hit each target, then deal the damage, conditions and anything that follows from them. */
 function resolve(battle, unit, weapon, targets, label, damageOf) {
   for (const { target: t, shot } of targets) {
+    t.attacked = true;
     const die = roll(battle, shot.sides);
     const hit = die > shot.needed;
     const damage = damageDone(damageOf(shot), shot.change, hit);
@@ -765,6 +782,7 @@ export function act(battle, action) {
   if (!run) throw new Error(`Unknown action: ${action.type}`);
   const next = structuredClone(battle);
   run(next, action);
+  raiseAlarms(next);
   checkEnd(next);
   return next;
 }

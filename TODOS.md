@@ -52,6 +52,7 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 - [ ] Decide whether to convert the existing code to TypeScript. It has no build step today.
 - [ ] Structured versions of conditional effects, such as "if you haven't moved" or "the target is Jammed". For now you apply them with the attack adjustments and the GM controls.
 - [x] Enemy logic that follows ENEMY_STYLES.md
+- [ ] Stealth missions, much later
 - [ ] Adjust the styles once Logan has reviewed them
 - [ ] More terrain, once its rules are decided
 - [ ] Save and reload named encounters

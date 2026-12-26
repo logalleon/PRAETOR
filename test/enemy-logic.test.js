@@ -15,7 +15,7 @@ const weapon = (extra) => ({ name: 'Gun', type: 'Kinetic', range: 5, damage: [3]
 const unit = (id, side, hex, extra = {}) => {
   const u = {
     id, name: id, group: side, side, hex, post: hex, style: null, threat: 0, durability: 20, maxDurability: 20, movement: 3, evasion: 0, armor: 0, heatRes: 0,
-    explosiveRes: 0, electricRes: 0, accuracy: 0, overboost: 0, overboostEvery: 3, cooldown: 0, targeting: 1, scanning: 10, reacted: 0, license: 1, failed: false, unique: false, boosts: [],
+    explosiveRes: 0, electricRes: 0, accuracy: 0, overboost: 0, overboostEvery: 3, cooldown: 0, targeting: 1, scanning: 10, reacted: 0, license: 1, failed: false, unique: false, boosts: [], patrols: false, alerted: true,
     locks: [], conditions: {}, tactical: [], weapons: [weapon()], notes: [], moved: 0, used: { mobility: null, tactical: null, weapons: 0 }, ...extra,
   };
   return { ...u, fired: u.weapons.map(() => 0) };
@@ -126,6 +126,27 @@ test('a Disruptor clears locks first, then puts conditions on the highest Threat
   assert.deepEqual(actions.map((a) => a.type), ['tactical', 'attack']);
   assert.deepEqual([actions[1].target, actions[1].weapon], ['big', 1]);
   assert.equal(playTurn(start({ jammed: true })).actions[1].weapon, 0, 'it does not repeat a condition');
+});
+
+test('a patrolling machine keeps to its route until a player is in Scanning range or attacks it', () => {
+  const start = (scanning, extra = {}) => fight([
+    foe('e', 'swarm', at(3, 5), { patrols: true, alerted: false, scanning, ...extra }), foe('f', 'swarm', at(1, 5), { patrols: true, alerted: false, scanning: 0 }), player('p', at(12, 5), { weapons: [weapon({ range: 20 })] }),
+  ]);
+  const round = (b) => act(act(playTurn(b).b, { type: 'endTurn' }), { type: 'endTurn' });
+  let b = start(4);
+  const seen = new Set();
+  for (let i = 0; i < 6; i++) { b = round(b); seen.add(key(findUnit(b, 'e').hex)); assert.ok(distance(findUnit(b, 'e').hex, at(3, 5)) <= 3); }
+  assert.ok(seen.size > 1, 'it moves about');
+  assert.deepEqual(b.units.map((u) => u.alerted), [false, false, true]);
+  assert.ok(act(start(9), { type: 'endTurn' }).units[1].alerted, 'its Scanning also wakes its block');
+  const shot = act(act(start(4), { type: 'endTurn' }), { type: 'attack', unit: 'p', weapon: 0, target: 'e' });
+  assert.ok(shot.units[0].alerted);
+  const passing = act(start(2), { type: 'endTurn' });
+  Object.assign(passing.units[2], { hex: at(0, 8), movement: 8 });
+  passing.units[0].hex = at(3, 6);
+  assert.ok(act(passing, { type: 'move', unit: 'p', to: at(7, 8) }).units[0].alerted, 'passing through is enough');
+  assert.ok(targets(playTurn(start(9, { alerted: true, weapons: [weapon({ range: 9 })] })).actions).length);
+  assert.deepEqual(playTurn(start(4, { movement: 0 })).actions.filter((a) => a.unit === 'e'), [], 'a turret just waits');
 });
 
 test('whole fights with the real data are legal and end, whatever the style', () => {

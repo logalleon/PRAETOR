@@ -8,12 +8,13 @@ import {
   actingGroup, actionsLeft, alive, burstTargets, canSee, detects, disengageOptions, expectedDamage, findUnit, inPartialCover, mobilityProblem,
   moveOptions, overboostOptions, pendingOffers, previewAttack, previewBlast, spreadOptions, stepsFrom, tacticalProblem, unitsIn,
 } from './combat.js';
-import { allHexes, distance, key, reachable, sameHex } from './hex.js';
+import { allHexes, distance, fromCell, key, reachable, sameHex, toCell } from './hex.js';
 import { DEFAULT_STYLE, STYLES } from './enemy-styles.js';
 
 /** What every style shares, on the same scale as damage. */
 const DESTROY = 6; // finishing a target off
 const RISK = 3; // each Opportunity attack a move invites
+const PATROL = 3; // how far a patrol goes to each side of its post
 const STEP = 0.01; // stay put if moving gains nothing
 
 const isFoe = (unit) => (u) => u.side !== unit.side && alive(u);
@@ -139,8 +140,22 @@ function placeScorer(battle, unit, style, focus) {
   };
 }
 
+/**
+ * Before anything alerts it, a machine walks between two points above and
+ * below its post, one move a turn.
+ */
+function patrol(battle, unit) {
+  if (unit.used.mobility) return null;
+  const { col, row } = toCell(unit.post);
+  const ends = [-PATROL, PATROL].map((n) => fromCell(col, Math.min(battle.map.rows - 1, Math.max(0, row + n))));
+  const goal = ends[battle.round % 2];
+  const option = best([...moveOptions(battle, unit).values()], (o) => -distance(o.hex, goal) - STEP * o.cost);
+  return option && distance(option.hex, goal) < distance(unit.hex, goal) ? { type: 'move', unit: unit.id, to: option.hex } : null;
+}
+
 /** What one unit should do next, or null when it is done. */
 function unitAction(battle, unit) {
+  if (!unit.alerted) return patrol(battle, unit);
   const style = styleOf(unit);
   const left = actionsLeft(unit);
   const moves = moveOptions(battle, unit);

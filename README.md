@@ -82,4 +82,4 @@ Conditional effects such as "if you haven't moved" are not applied automatically
 
 When a move provokes an Opportunity attack, the battle stops with `battle.pending` set. Answer it with an `opportunity` or `pass` action. `pendingOffers(battle)` lists the choices.
 
-`nextAction(battle)` in `sandbox/enemy-logic.js` gives the enemy side's next action, or `null` when a person has to decide. Each enemy has a `style`, such as `"hunter"`. The dice are stored in the battle, so the same seed and actions always give the same fight.
+`nextAction(battle)` in `sandbox/enemy-logic.js` gives the enemy side's next action, or `null` when a person has to decide. Each enemy has a `style`, such as `"hunter"`. `"patrols": true` keeps it on patrol until a player comes within its Scanning or attacks it. The dice are stored in the battle, so the same seed and actions always give the same fight.
