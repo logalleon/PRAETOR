@@ -6,8 +6,8 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 
 ### Enemies
 
-- [ ] The rest of the Light Kinetic Cannon: the Electric line, Evasion, Threat, and its weapon's damage and range. The simulator won't deploy it until these are filled in.
-- [ ] Is Electric a fourth damage type? If so, do player Cores get an Electric Resistance, and which weapons deal it?
+- [ ] What is the Light Kinetic Cannon's Threat? The simulator leaves it out of the total until it is set.
+- [ ] Which player Cores have Electric Resistance, and which weapons deal electric damage? None do yet.
 - [ ] Real stats for the UCAMs and drones. The current ones are placeholders.
 - [ ] How does the number of enemies count toward a fair fight? By total Threat alone, one Threat 0 UCAM is as fair as four. One fix is to match the number of units first, then Threat.
 - [ ] Can blocks be formed or joined mid-fight, for example by reinforcements?

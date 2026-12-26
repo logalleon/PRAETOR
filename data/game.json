@@ -4,6 +4,10 @@
     "overboostCap": 4,
     "coreCountsAs": 2,
     "threatCapScope": "mech",
+    "combat": {
+      "moveAfterAttack": false,
+      "overboostEvery": 3
+    },
     "licenses": [
       {
         "name": "I",
@@ -993,6 +997,108 @@
       "threat": 0,
       "price": 0,
       "effect": "Integrated into the Mantle Arm. Its price and Threat are part of the arm."
+    }
+  ],
+  "enemies": [
+    {
+      "id": "light-kinetic-cannon",
+      "name": "Light Kinetic Cannon",
+      "manufacturer": "Cortez United",
+      "threat": null,
+      "durability": 3,
+      "movement": 0,
+      "evasion": 0,
+      "armor": 0,
+      "heatRes": 0,
+      "explosiveRes": 0,
+      "electricRes": 0,
+      "attacks": [
+        {
+          "name": "Kinetic Rounds",
+          "type": "Kinetic",
+          "range": 8,
+          "melee": false,
+          "damage": [
+            2
+          ]
+        }
+      ],
+      "note": "Stationary. Threat not decided yet."
+    },
+    {
+      "id": "ucam",
+      "name": "UCAM",
+      "manufacturer": "",
+      "threat": 0,
+      "durability": 8,
+      "movement": 2,
+      "evasion": 6,
+      "armor": 0,
+      "heatRes": 0,
+      "explosiveRes": 0,
+      "electricRes": 0,
+      "attacks": [
+        {
+          "name": "Autocannon",
+          "type": "Kinetic",
+          "range": 5,
+          "melee": false,
+          "damage": [
+            3
+          ]
+        }
+      ],
+      "note": "Placeholder stats. Only the Threat is Logan's."
+    },
+    {
+      "id": "ucam-heavy",
+      "name": "Heavy UCAM",
+      "manufacturer": "",
+      "threat": 1,
+      "durability": 12,
+      "movement": 2,
+      "evasion": 8,
+      "armor": 1,
+      "heatRes": 0,
+      "explosiveRes": 0,
+      "electricRes": 0,
+      "attacks": [
+        {
+          "name": "Autocannon",
+          "type": "Kinetic",
+          "range": 5,
+          "melee": false,
+          "damage": [
+            4
+          ]
+        }
+      ],
+      "note": "Placeholder stats. Only the Threat is Logan's."
+    },
+    {
+      "id": "drone",
+      "name": "Drone",
+      "manufacturer": "",
+      "threat": -0.5,
+      "durability": 2,
+      "movement": 4,
+      "evasion": 0,
+      "armor": 0,
+      "heatRes": 0,
+      "explosiveRes": 0,
+      "electricRes": 0,
+      "attacks": [
+        {
+          "name": "Light gun",
+          "type": "Kinetic",
+          "range": 3,
+          "melee": false,
+          "damage": [
+            1
+          ]
+        }
+      ],
+      "note": "Placeholder stats. Only the Threat and the 0 Evasion are Logan's."
     }
   ]
 }

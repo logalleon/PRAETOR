@@ -55,9 +55,19 @@ When a decision changes, edit its entry and date it. **Assumptions** are choices
 
 *2026-12-26*
 
-Fields so far: Movement, Durability, Armor, Heat Res., Explosive Res. "Nil" means none, stored as 0. In the data, `null` means "not decided yet".
+A stat block has Movement, Durability, Armor, Heat Res., Explosive Res., Electric Res. and Evasion, then a list of attacks, each with a range and damage. "Nil" means none, stored as 0. In the data, `null` means "not decided yet".
 
-**Cortez United Light Kinetic Cannon** (stationary): Movement Nil, Durability 3, Armor Nil, Heat Res. Nil, Explosive Res. Nil. The rest is still to come.
+> **Cortez United Light Kinetic Cannon** (stationary)
+> Movement: Nil
+> Durability: 3
+> Armor: Nil
+> Heat Res.: Nil
+> Explosive Res.: Nil
+> Electric Res.: Nil
+> Evasion: 0
+>
+> **Attacks**
+> *Kinetic Rounds:* Range 8, Damage 2 Kinetic
 
 ## Assumptions in the simulator
 
@@ -68,7 +78,8 @@ Each of these is easy to change. They are not Logan's decisions yet.
 3. **Attacking ends a unit's normal movement.** Otherwise the Skirmish Legs bonus, "after you attack, you may move 1 hex", would do little. It is a switch under Rules.
 4. **Overboost is a separate straight-line move**, allowed before or after attacking, so a glass cannon can shoot and then retreat. Used in round 1, it is ready again in round 4.
 5. **Units block movement**, friend or foe. There is no terrain and no line of sight yet.
-6. **Damage:** Armor reduces kinetic hits, Heat Res. heat hits and Explosive Res. explosive hits. A hit always deals at least 1. This comes from the parts draft.
+6. **Damage:** Armor reduces kinetic hits, Heat Res. heat hits and Explosive Res. explosive hits and Electric Res. electric hits. A hit always deals at least 1. This comes from the parts draft.
 7. **Units in a block can interleave.** One can move, another attack, and the first attack after that.
 8. **Destroyed at 0 Durability.** The fight ends when one side has nobody left.
-9. **UCAM and drone stats are placeholders.** Only their Threat, and the drone's 0 Evasion, come from Logan.
+9. **Electric is a fourth damage type**, taken from the Electric Res. line. Player Cores have 0 Electric Res. unless one is set.
+10. **UCAM and drone stats are placeholders.** Only their Threat, and the drone's 0 Evasion, come from Logan.

@@ -121,3 +121,47 @@ th:first-child, td:first-child, .left { text-align: left; }
   .pick { grid-template-columns: minmax(0, 1fr) auto; }
   .pick .label { grid-column: 1 / -1; margin: 0; }
 }
+
+/* Combat */
+:root { --player: light-dark(#1d5c86, #86c3ea); --enemy: light-dark(#a5301f, #f39a88); --hex: light-dark(#f8f9f9, #1c2224); }
+button:disabled { opacity: .5; cursor: default; }
+.balance { margin-bottom: 16px; }
+.pickers li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.pickers li:first-child { border-top: 0; }
+.pickers small { display: block; color: var(--dim); font-size: 13px; }
+.item.block { margin-bottom: 12px; }
+.after { align-items: center; }
+.stepper { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.stepper button { padding: 2px 9px; }
+.stepper output { min-width: 30px; text-align: center; font-weight: 600; }
+.fight .map { display: block; width: 100%; min-width: 620px; user-select: none; }
+.hex { fill: var(--hex); stroke: var(--line); }
+.hex.open { cursor: pointer; fill: color-mix(in srgb, var(--player) 24%, var(--hex)); }
+.hex.overboost { fill: color-mix(in srgb, var(--accent) 28%, var(--hex)); }
+.hex.place { fill: var(--hex); }
+.hex.open:hover { fill: color-mix(in srgb, var(--ink) 30%, var(--hex)); }
+.token { cursor: pointer; }
+.token circle, .token rect { fill: var(--side); stroke: var(--hex); stroke-width: 2; }
+.token.player { --side: var(--player); }
+.token.enemy { --side: var(--enemy); }
+.token text { fill: var(--bg); font-size: 13px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+.token .long { font-size: 10px; }
+.token .hp { fill: var(--ink); font-size: 12px; font-weight: 600; }
+.token .odds { fill: var(--ink); font-size: 14px; stroke: var(--hex); stroke-width: 4; paint-order: stroke; }
+.token.target :is(circle, rect) { stroke: var(--ink); stroke-dasharray: 4 3; }
+.token.selected :is(circle, rect) { stroke: var(--ink); stroke-width: 4; }
+.token.dead { opacity: .3; }
+.fight .stats { margin-top: 10px; }
+.modes { margin-top: 12px; }
+.targets li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.adjust { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 12px; }
+.adjust .label { flex-basis: 100%; margin: 0; }
+.adjust button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
+.order { list-style: none; margin: 0; padding: 0; }
+.order li { padding: 6px 8px; }
+.order li.now { background: var(--bg); box-shadow: inset 3px 0 var(--ink); }
+.order .gone { text-decoration: line-through; opacity: .6; }
+.log ul { max-height: 300px; overflow: auto; margin-top: 6px; }
+.log li { padding: 3px 0; }
+.log .turn, .log .end { font-weight: 600; }
+.log .miss, .log .roll, .log .gm { color: var(--dim); }

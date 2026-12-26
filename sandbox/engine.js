@@ -5,13 +5,14 @@
 export const ROLES = ['Testudo', 'Gladius', 'Velox', 'Corvus'];
 export const SIZES = ['Light', 'Medium', 'Heavy'];
 export const PART_TYPES = ['core', 'head', 'mountpoints', 'mobility'];
-export const DAMAGE_TYPES = ['Kinetic', 'Heat', 'Explosive'];
+export const DAMAGE_TYPES = ['Kinetic', 'Heat', 'Explosive', 'Electric'];
 
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 const money = (n) => `$${n.toLocaleString('en-US')}`;
 
 export const findPart = (game, id) => game.parts.find((p) => p.id === id);
 export const findWeapon = (game, id) => game.weapons.find((w) => w.id === id);
+export const findEnemy = (game, id) => game.enemies?.find((e) => e.id === id);
 
 /** A weapon fits a slot of its own size or larger. Unique slots are fixed. */
 export function weaponFits(weapon, slot) {
@@ -96,6 +97,8 @@ export function assemble(game, build) {
     armor: core?.armor ?? 0,
     heatRes: core?.heatRes ?? 0,
     explosiveRes: core?.explosiveRes ?? 0,
+    electricRes: core?.electricRes ?? 0,
+    accuracy: 0, // added to the d20 when attacking
     movement: mobility?.movement ?? 0,
     evasion: mobility?.evasion ?? 0,
     underweight: steps,
@@ -169,12 +172,12 @@ export function validateGame(game) {
   };
   const checkEffects = (item, list) => {
     for (const e of list ?? []) {
-      const known = ['durability', 'armor', 'heatRes', 'explosiveRes', 'movement', 'evasion', 'underweight', 'damage'];
+      const known = ['durability', 'armor', 'heatRes', 'explosiveRes', 'electricRes', 'accuracy', 'movement', 'evasion', 'underweight', 'damage'];
       if (!known.includes(e.stat) || !Number.isFinite(e.add)) errors.push(`${item.name}: bad effect ${JSON.stringify(e)}`);
       else if (e.stat === 'damage' && !Array.isArray(e.sizes)) errors.push(`${item.name}: a damage effect needs "sizes"`);
     }
   };
-  for (const item of [...game.parts, ...game.weapons]) {
+  for (const item of [...game.parts, ...game.weapons, ...(game.enemies ?? [])]) {
     if (!item.id || !item.name) errors.push(`An item is missing its id or name: ${JSON.stringify(item).slice(0, 60)}`);
     if (seen.has(item.id)) errors.push(`Two items share the id "${item.id}"`);
     seen.add(item.id);
@@ -183,6 +186,7 @@ export function validateGame(game) {
     if (!PART_TYPES.includes(p.part)) { errors.push(`${p.name}: unknown part type "${p.part}"`); continue; }
     needNumbers(p, ['durability', 'threat', 'price', p.part === 'core' ? 'capacity' : 'draw']);
     if (p.part === 'core') needNumbers(p, ['armor', 'heatRes', 'explosiveRes', 'overboostMax']);
+    if (p.part === 'core' && p.electricRes !== undefined) needNumbers(p, ['electricRes']);
     if (p.part === 'mobility') needNumbers(p, ['movement', 'evasion']);
     if (p.role !== null && !ROLES.includes(p.role) && !(p.role === 'Any' && p.part === 'core')) errors.push(`${p.name}: unknown Role "${p.role}"`);
     if (!Array.isArray(p.traits) || !Array.isArray(p.bonuses)) errors.push(`${p.name}: needs "traits" and "bonuses" lists`);
@@ -199,8 +203,21 @@ export function validateGame(game) {
     if (!Array.isArray(w.damage) || w.damage.some((d) => !Number.isFinite(d) || d < 0)) errors.push(`${w.name}: damage must be a list of numbers, one per attack`);
     checkEffects(w, w.effects);
   }
+  // Enemies may have undecided stats, stored as null.
+  for (const e of game.enemies ?? []) {
+    const undecided = (v) => v === null || v === undefined;
+    needNumbers(e, ['durability', 'movement', 'evasion', 'armor', 'heatRes', 'explosiveRes', 'electricRes'].filter((f) => !undecided(e[f])));
+    if (!undecided(e.threat) && !Number.isFinite(e.threat)) errors.push(`${e.name}: "threat" must be a number`);
+    if (!Array.isArray(e.attacks)) { errors.push(`${e.name}: needs an "attacks" list`); continue; }
+    for (const a of e.attacks) {
+      if (!undecided(a.range)) needNumbers({ ...a, name: `${e.name}, ${a.name}` }, ['range']);
+      if (!DAMAGE_TYPES.includes(a.type)) errors.push(`${e.name}, ${a.name}: unknown damage type "${a.type}"`);
+      if (!Array.isArray(a.damage) || a.damage.some((d) => !Number.isFinite(d) || d < 0)) errors.push(`${e.name}, ${a.name}: damage must be a list of numbers, one per attack`);
+    }
+  }
   const r = game.rules;
   needNumbers({ name: 'Rules', ...r }, ['startingBudget', 'overboostCap', 'coreCountsAs']);
+  if (r.combat) needNumbers({ name: 'Rules', ...r.combat }, ['overboostEvery']);
   if (!['mech', 'item'].includes(r.threatCapScope)) errors.push('Rules: threatCapScope must be "mech" or "item"');
   if (!Array.isArray(r.licenses) || !r.licenses.length) errors.push('Rules: needs a list of licenses');
   if (!r.pricing?.weapon || !r.pricing?.threat) errors.push('Rules: needs a pricing section');
