@@ -140,7 +140,7 @@ function textEditor(item) {
   const blocks = item.part
     ? [
       ...item.traits.map((t, i) => block(`${item.id}/traits.${i}.text`, `Trait: ${t.name}`)),
-      ...item.bonuses.map((b, i) => block(`${item.id}/bonuses.${i}.text`, `${item.role ?? 'Role'} ${b.count}: ${b.name}`, b.effects, `${item.id}/bonuses.${i}.effects`)),
+      ...item.bonuses.map((b, i) => block(`${item.id}/bonuses.${i}.text`, `${item.role ?? 'Role'} ${b.count}: ${b.name}${b.systems ? ' (Systems)' : ''}`, b.effects, `${item.id}/bonuses.${i}.effects`)),
     ]
     : [block(`${item.id}/effect`, 'Effect', item.effects, `${item.id}/effects`)];
   if (!blocks.length) return '';
@@ -215,7 +215,7 @@ function sheet() {
     </dl>
     <h3>Weapons</h3><ul>${u.weapons.map((w) => line(esc(w.name), `${w.damage.length ? `${w.damage.join(' + ')}${w.burst ? `/${w.falloff}` : ''} ${esc(w.type ?? '')}, ${w.melee ? 'melee' : `range ${w.range}`}` : 'no attack'}${w.spread ? `, Spread ${w.spread}` : ''}${w.burst ? `, Burst ${w.burst}` : ''}${w.limited ? `, Limited ${w.limited}` : ''}${w.opportunity ? `, Opportunity ${w.opportunity}` : ''}${w.minimum ? `, Minimum ${w.minimum}` : ''}${w.accuracy ? `, Accuracy +${w.accuracy}` : ''}${w.inflicts ? `, ${LABELS.inflicts} ${w.inflicts}` : ''}${(w.tags ?? []).map((t) => `, ${esc(t)}`).join('')}${w.effect ? `<br><small>${esc(w.effect)}</small>` : ''}`)).join('') || '<li class="off">None mounted</li>'}</ul>
     <h3>Role bonuses${roles ? ` (${roles})` : ''}</h3>
-    <ul>${[...u.bonuses].sort((a, b) => b.active - a.active).map((b) => line(`${esc(b.role ?? 'Role')} ${b.count}: ${esc(b.name)}`, `${b.active ? '' : '(inactive)'}<br><small>${esc(b.text)}</small>`, b.active ? '' : 'off')).join('') || '<li class="off">None</li>'}</ul>
+    <ul>${[...u.bonuses].sort((a, b) => b.active - a.active).map((b) => line(`${esc(b.role ?? 'Role')} ${b.count}: ${esc(b.name)}`, `${b.active ? '' : '(inactive)'}<br><small>${b.systems ? 'Systems - ' : ''}${esc(b.text)}</small>`, b.active ? '' : 'off')).join('') || '<li class="off">None</li>'}</ul>
     ${u.traits.length ? `<h3>Traits</h3><ul>${u.traits.map((t) => line(esc(t.name), `<br><small>${esc(t.text)}</small>`)).join('')}</ul>` : ''}`;
 }
 

@@ -109,6 +109,12 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 - **Disrupt:** clears Lock On. Both sides can have it, but typically only higher-Threat enemies do.
 - **Disengage:** move 2 without triggering Opportunity weapons. Seen so far on the Light Mars-Model UCAM.
 
+### Systems
+
+- **Systems** is a **free action** that comes from Role bonuses. It doesn't use up either of the turn's two actions.
+- It is written with the tag first: "Systems - Once per turn, give an ally within 3 hexes +10% evasion until your next turn."
+- The simulator doesn't play Systems out yet. That waits for a good way to categorize bonuses as types.
+
 ## Scanning, Homing, Cover and Flying
 
 *2026-12-26*
@@ -237,6 +243,12 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 > **Weapons**
 > *Light Machine Gun:* Range 5, Damage 1 Kinetic
 
+## Code
+
+*2026-12-26*
+
+- **TypeScript** should be used going forward to define properties such as the kinds of bonus. The existing code hasn't been converted.
+
 ## Prices
 
 *2026-12-26*
@@ -291,7 +303,7 @@ Each of these is easy to change. They are not Logan's decisions yet.
 22. **Enemies have a Targeting value too**, 1 unless their stat block says otherwise. Player Heads have proposed Targeting and Scanning values.
 23. **Every Praetor has an unarmed attack** for 1 kinetic damage at range 1, without Opportunity. Enemies don't have one unless it is listed.
 24. **All melee weapons have Opportunity 1.** The Harrier Homing Launcher is the only player weapon with Homing.
-25. **Four proposed Role bonuses are marked Tactical:** Shared telemetry, Soft jam, Lead the way and Anchor line.
+25. **Four proposed Role bonuses are Systems:** Shared telemetry, Soft jam, Lead the way and Anchor line. They used to be Tactical. For now you apply them by hand.
 26. **A Unique enemy counts as License I**, unless its data has a `license` number. That sets its explosion damage and the Durability it returns with. The fight ends when one side has nobody left.
 27. **A mech's explosion has no attack roll**, so it can't be evaded. Explosive Resistance still helps. It can set off other mechs that follow this rule.
 28. **Unarmed attacks and shields aren't weapon systems** that a failing mech can lose. A mech with two or fewer loses them all.

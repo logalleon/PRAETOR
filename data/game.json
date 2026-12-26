@@ -196,7 +196,7 @@
           "count": 2,
           "name": "Shared telemetry",
           "text": "Once per turn, give an ally within 3 hexes +10% evasion until your next turn.",
-          "tactical": true
+          "systems": true
         },
         {
           "count": 4,
@@ -369,7 +369,7 @@
           "count": 2,
           "name": "Soft jam",
           "text": "Once per turn, choose an enemy within 6 hexes. It loses 10% evasion against the next attack.",
-          "tactical": true
+          "systems": true
         }
       ]
     },
@@ -698,7 +698,7 @@
           "count": 2,
           "name": "Lead the way",
           "text": "Once per turn, an ally within 3 hexes gains 1 movement on its next turn.",
-          "tactical": true
+          "systems": true
         }
       ]
     },
@@ -766,7 +766,7 @@
           "count": 2,
           "name": "Anchor line",
           "text": "Once per turn, pull an ally or enemy within 3 hexes 1 hex toward you.",
-          "tactical": true
+          "systems": true
         }
       ]
     }

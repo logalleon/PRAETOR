@@ -311,7 +311,8 @@ export function createBattle(game, { players, blocks, cols = 15, rows = 11, seed
     const u = assemble(game, build);
     if (!u.legal) throw new Error(`${u.name} isn't a legal build: ${u.problems[0]}`);
     const group = `player-${groups.length + 1}`;
-    const describe = ({ name, text }) => ({ name, text });
+    // Systems are free actions the simulator can't play out yet, so they stay with the bonuses to apply by hand.
+    const describe = ({ name, text, systems }) => ({ name, text: systems ? `Systems - ${text}` : text });
     const bonuses = u.bonuses.filter((b) => b.active && !b.effects);
     const notes = [...bonuses.filter((b) => !b.tactical), ...u.traits].map(describe);
     const unarmed = { name: 'Unarmed', type: 'Kinetic', range: 1, melee: true, damage: [rules.unarmedDamage], unarmed: true };

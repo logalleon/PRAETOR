@@ -34,6 +34,7 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 - [ ] Which player weapons should be Limited, and which frames shorten the Overboost cooldown, Disrupt or Resupply? None do yet.
 - [ ] Which player Cores have Electric Resistance, and which weapons deal electric damage? None do yet.
 - [ ] Review the proposed Role bonuses against the new turn. A third weapon now adds choice, not damage, because a turn fires two at most.
+- [ ] Can enemies have Systems too?
 - [ ] Can an enemy be a full Praetor build?
 - [ ] Can blocks be formed or joined mid-fight, for example by reinforcements?
 
@@ -47,6 +48,8 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 - [x] Minimum damage, zero Durability, weapons that inflict conditions, and grenades at empty hexes
 - [ ] Piercing, for railguns
 - [ ] Ceilings, which stop Homing and Arcing
+- [ ] Design types for bonuses, in TypeScript, then play out **Systems** actions in the simulator
+- [ ] Decide whether to convert the existing code to TypeScript. It has no build step today.
 - [ ] Structured versions of conditional effects, such as "if you haven't moved" or "the target is Jammed". For now you apply them with the attack adjustments and the GM controls.
 - [ ] Enemy logic that follows ENEMY_STYLES.md, once Logan has reviewed it
 - [ ] More terrain, once its rules are decided

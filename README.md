@@ -56,7 +56,7 @@ A bonus or weapon can carry an `effects` list, which is what changes the numbers
 
 `stat` is one of `durability`, `armor`, `heatRes`, `explosiveRes`, `electricRes`, `accuracy`, `targeting`, `scanning`, `overboostEvery`, `movement`, `evasion`, `underweight` or `damage`. A `damage` effect also needs `sizes`, such as `["Light"]`. Adding `"when": "underweight"` applies it only while a slot is underweight.
 
-A bonus with `"tactical": true` costs a Tactical action in combat. A weapon or enemy attack can have `"limited": 2` for two charges, `"opportunity": 1` or `2`, `"spread": 2`, and `"tags": ["Homing"]` or `["Arcing"]`. `"burst": 1` with `"falloff": 2` deals 2 damage to every other unit within 1 hex of the target. `"minimum": 1` means a hit always deals at least 1, `"accuracy": 2` adds 10% to that weapon's attacks, and `"inflicts": "jammed"` (or `stunned`, `immobilized`) puts that condition on a target it hits.
+A bonus with `"systems": true` is a Systems action, which is free and shown as "Systems - " before its text. One with `"tactical": true` costs a Tactical action in combat. A weapon or enemy attack can have `"limited": 2` for two charges, `"opportunity": 1` or `2`, `"spread": 2`, and `"tags": ["Homing"]` or `["Arcing"]`. `"burst": 1` with `"falloff": 2` deals 2 damage to every other unit within 1 hex of the target. `"minimum": 1` means a hit always deals at least 1, `"accuracy": 2` adds 10% to that weapon's attacks, and `"inflicts": "jammed"` (or `stunned`, `immobilized`) puts that condition on a target it hits.
 
 A Head can have `"accuracy"`, and any part can have `"evasion"`, which adds to the Mobility part's.
 
