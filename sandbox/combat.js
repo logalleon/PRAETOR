@@ -129,6 +129,7 @@ function makeUnit(stats, extra) {
   return {
     ...Object.fromEntries(pick.map((k) => [k, stats[k]])),
     maxDurability: stats.durability,
+    flying: Boolean(stats.flying), // shown, but it has no rules yet
     accuracy: stats.accuracy ?? 0,
     overboost: stats.overboost ?? 0,
     overboostEvery: stats.overboostEvery ?? 3,

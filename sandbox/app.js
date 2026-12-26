@@ -244,7 +244,7 @@ function enemyCatalogView() {
     <div class="rules">${(state.game.enemies ?? []).map((e) => `<div class="item">
       <div class="row">${field(e, 'name', 'name', 'wide')}${field(e, 'manufacturer', 'manufacturer')}
         <button data-act="copy" data-id="${e.id}">Duplicate</button><button data-act="delete-item" data-id="${e.id}">Delete</button></div>
-      <p class="hint">${e.draft ? 'Draft stats. ' : ''}${esc(e.note)}</p>
+      <p class="hint">${e.draft ? 'Draft stats. ' : ''}${e.flying ? 'Flying. ' : ''}${esc(e.note)}</p>
       <div class="fields">${FIELDS.enemy.map((f) => field(e, f, f)).join('')}</div>
       ${e.attacks.map((a, i) => `<div class="fields attack">${FIELDS.attack.map((f) => field(e, `attacks.${i}.${f}`, f, ['name', 'tags'].includes(f) ? 'w2' : '')).join('')}
         <button class="w2" data-act="remove-attack" data-id="${e.id}/${i}">Remove attack</button></div>`).join('')}

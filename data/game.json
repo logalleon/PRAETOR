@@ -1087,11 +1087,12 @@
     },
     {
       "id": "drone",
-      "name": "Swift-Model Scout Drone",
-      "manufacturer": "Shinamo",
+      "name": "Aerial Assault Drone",
+      "manufacturer": "Cortez United",
       "threat": -0.5,
-      "durability": 2,
-      "movement": 5,
+      "durability": 1,
+      "movement": 6,
+      "flying": true,
       "evasion": 0,
       "armor": 0,
       "heatRes": 0,
@@ -1100,9 +1101,9 @@
       "targeting": 1,
       "attacks": [
         {
-          "name": "Light Gun",
+          "name": "Light Machine Gun",
           "type": "Kinetic",
-          "range": 4,
+          "range": 5,
           "melee": false,
           "damage": [
             1
@@ -1110,8 +1111,7 @@
         }
       ],
       "tactical": [],
-      "note": "Only the Threat and 0% Evasion are Logan's.",
-      "draft": true
+      "note": ""
     },
     {
       "id": "ucam-heavy",

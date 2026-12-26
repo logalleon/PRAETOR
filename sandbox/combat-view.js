@@ -79,7 +79,7 @@ export function createCombatView(ctx) {
     const missing = missingStats(e);
     if (missing.length) return `<span class="over">Needs ${esc(missing.join(', '))}</span>`;
     const attacks = e.attacks.map((a) => `${esc(a.name)} ${a.damage.join(' + ')} ${esc(a.type)}, ${a.melee ? 'melee' : `range ${a.range}`}`).join('; ');
-    return `${e.draft ? 'Draft. ' : ''}Threat ${e.threat ?? 'not set'}, Durability ${e.durability}, Evasion ${e.evasion}%, Move ${e.movement}. ${attacks}`;
+    return `${e.draft ? 'Draft. ' : ''}Threat ${e.threat ?? 'not set'}, Durability ${e.durability}, Evasion ${e.evasion}%, Move ${e.movement}${e.flying ? ' Flying' : ''}. ${attacks}`;
   }
 
   function setupView() {
@@ -184,7 +184,7 @@ export function createCombatView(ctx) {
     const targets = weapon ? battle.units.filter((u) => alive(u) && u.side !== unit.side)
       .map((u) => ({ u, shot: previewAttack(battle, unit, mode, u, c.adjust) })).sort((a, b) => Boolean(a.shot.problem) - Boolean(b.shot.problem)) : [];
     const stats = [
-      ['Durability', `${unit.durability}/${unit.maxDurability}`], ['Evasion', `${unit.evasion}%`], ['Movement', unit.movement],
+      ['Durability', `${unit.durability}/${unit.maxDurability}`], ['Evasion', `${unit.evasion}%`], ['Movement', `${unit.movement}${unit.flying ? ' Flying' : ''}`],
       ['Armor', unit.armor], ['Heat / Expl. / Elec.', `${unit.heatRes} / ${unit.explosiveRes} / ${unit.electricRes}`], ['Threat', unit.threat ?? 'Not set'],
     ];
     return `<div class="verdict"><h2>${esc(unit.name)}</h2><span>${player ? 'Player' : esc(battle.groups.find((g) => g.id === unit.group).name)}</span></div>

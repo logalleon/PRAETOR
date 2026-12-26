@@ -120,6 +120,16 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 > **Tactical**
 > *Disengage:* Move 2 without triggering Opportunity weapons
 
+> **Cortez United Aerial Assault Drone**
+> Threat: -1/2
+> Movement: 6 Flying
+> Durability: 1
+> Armor and all resistances: Nil
+> Evasion: 0
+>
+> **Weapons**
+> *Light Machine Gun:* Range 5, Damage 1 Kinetic
+
 ## Assumptions in the simulator
 
 Each of these is easy to change. They are not Logan's decisions yet.

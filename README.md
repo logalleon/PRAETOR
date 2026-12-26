@@ -61,7 +61,7 @@ A bonus with `"tactical": true` costs a Tactical action in combat. A weapon or e
 
 ### Enemies
 
-Enemies are in the `enemies` list. A `null` stat is undecided, and `"draft": true` marks a proposal. Evasion is a percentage in steps of 5. Entries in an enemy's `tactical` list can have a `kind` the simulator understands, `disengage` or `disrupt`. Without one, using it only spends the action.
+Enemies are in the `enemies` list. A `null` stat is undecided, and `"draft": true` marks a proposal. `"flying": true` is only a label so far. Evasion is a percentage in steps of 5. Entries in an enemy's `tactical` list can have a `kind` the simulator understands, `disengage` or `disrupt`. Without one, using it only spends the action.
 
 ## Combat simulator
 
