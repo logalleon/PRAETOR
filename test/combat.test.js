@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { act, actingGroup, alive, createBattle, findUnit, missingStats, moveOptions, previewAttack, unitsIn } from '../sandbox/combat.js';
+import { act, actingGroup, alive, createBattle, findUnit, missingStats, moveOptions, pendingOffers, previewAttack, unitsIn } from '../sandbox/combat.js';
 import { distance, fromCell, key, reachable, toCell } from '../sandbox/hex.js';
 import { validateGame } from '../sandbox/engine.js';
 
@@ -9,11 +9,11 @@ const game = JSON.parse(await readFile(new URL('../data/game.json', import.meta.
 const builds = JSON.parse(await readFile(new URL('../data/builds.json', import.meta.url), 'utf8'));
 
 // Fixed units, so these tests keep passing while the real data is rebalanced.
-const weapon = (extra) => ({ name: 'Gun', type: 'Kinetic', range: 5, damage: [3], effect: '', tags: [], limited: null, charges: null, ...extra });
+const weapon = (extra) => ({ name: 'Gun', type: 'Kinetic', range: 5, damage: [3], effect: '', tags: [], opportunity: null, limited: null, charges: null, ...extra });
 const unit = (id, side, hex, extra = {}) => {
   const u = {
     id, name: id, group: id, side, hex, threat: 0, durability: 10, maxDurability: 10, movement: 2, evasion: 0, armor: 0, heatRes: 0,
-    explosiveRes: 0, electricRes: 0, accuracy: 0, overboost: 0, overboostEvery: 3, cooldown: 0, targeting: 1,
+    explosiveRes: 0, electricRes: 0, accuracy: 0, overboost: 0, overboostEvery: 3, cooldown: 0, targeting: 1, scanning: 0, reacted: 0,
     locks: [], conditions: {}, tactical: [], weapons: [weapon()], notes: [], moved: 0, used: { mobility: null, tactical: null, weapons: 0 }, ...extra,
   };
   return { ...u, fired: u.weapons.map(() => 0) };
@@ -22,8 +22,8 @@ const unit = (id, side, hex, extra = {}) => {
 const fight = (units) => {
   const ids = [...new Set(units.map((u) => u.group))];
   return {
-    map: { cols: 15, rows: 11 }, units, groups: ids.map((id) => ({ id, name: id, side: units.find((u) => u.group === id).side, rolls: [1] })),
-    rules: { lockOnBonus: 2 }, phase: 'fight', round: 1, order: ids, turn: 0, dice: 1, winner: null, log: [],
+    map: { cols: 15, rows: 11, cover: [] }, units, groups: ids.map((id) => ({ id, name: id, side: units.find((u) => u.group === id).side, rolls: [1] })),
+    rules: { lockOnBonus: 2 }, phase: 'fight', round: 1, order: ids, turn: 0, dice: 1, winner: null, pending: null, log: [],
   };
 };
 const at = (col, row) => fromCell(col, row);
@@ -37,11 +37,11 @@ test('hex distance, cells and paths around obstacles', () => {
   assert.equal(reachable(map, at(0, 0), 4, new Set([key(at(2, 0))])).size, 1);
 });
 
-test('players hit on d20 + Accuracy, enemies on d100, and both match or exceed', () => {
+test('players hit on d20 + Accuracy, enemies on d100, and both must beat Evasion', () => {
   const b = fight([unit('p', 'player', at(1, 1), { evasion: 30, accuracy: 2 }), unit('e', 'enemy', at(3, 1), { evasion: 55 })]);
   const [p, e] = b.units;
-  assert.deepEqual([previewAttack(b, p, 0, e).sides, previewAttack(b, p, 0, e).chance], [20, 0.6]);
-  assert.deepEqual([previewAttack(b, e, 0, p).sides, previewAttack(b, e, 0, p).chance], [100, 0.71]);
+  assert.deepEqual([previewAttack(b, p, 0, e).sides, previewAttack(b, p, 0, e).chance], [20, 0.55]);
+  assert.deepEqual([previewAttack(b, e, 0, p).sides, previewAttack(b, e, 0, p).chance], [100, 0.7]);
   assert.equal(previewAttack(b, p, 0, { ...e, evasion: 0 }).chance, 1, 'Evasion 0 is always hit');
   assert.equal(previewAttack(b, p, 0, { ...e, evasion: 200 }).chance, 0);
 });
@@ -100,13 +100,13 @@ test('Lock On adds 2 Accuracy, is limited by Targeting, and lasts until Disrupt'
     unit('e', 'enemy', at(4, 1), { group: 'es', evasion: 50, tactical: [{ name: 'Disrupt', kind: 'disrupt' }] }), unit('f', 'enemy', at(4, 3), { group: 'es', evasion: 50 }),
   ]);
   const odds = (from, to) => previewAttack(b, findUnit(b, from), 0, findUnit(b, to)).chance;
-  assert.equal(odds('p', 'e'), 0.55);
+  assert.equal(odds('p', 'e'), 0.5);
   b = act(b, { type: 'lockOn', unit: 'p', target: 'e' });
-  assert.equal(odds('p', 'e'), 0.65);
+  assert.equal(odds('p', 'e'), 0.6);
   b = act(b, { type: 'endTurn' });
-  assert.equal(odds('e', 'p'), 0.51);
+  assert.equal(odds('e', 'p'), 0.5);
   b = act(b, { type: 'lockOn', unit: 'f', target: 'p' });
-  assert.equal(odds('f', 'p'), 0.61, 'enemies get 10 on the d100');
+  assert.equal(odds('f', 'p'), 0.6, 'enemies get 10 on the d100');
   const disrupted = act(b, { type: 'tactical', unit: 'e', index: 0 });
   assert.deepEqual([findUnit(disrupted, 'p').locks, findUnit(disrupted, 'f').locks], [[], ['p']]);
   b = act(act(b, { type: 'endTurn' }), { type: 'lockOn', unit: 'p', target: 'f' });
@@ -135,6 +135,63 @@ test('Limited weapons run out until resupplied, and Disengage moves 2', () => {
   assert.throws(() => act(b, { type: 'tactical', unit: 'p', index: 0, to: at(1, 4) }), /can't Disengage/);
   b = act(b, { type: 'tactical', unit: 'p', index: 0, to: at(1, 3) });
   attack(act(b, { type: 'resupply', unit: 'p' }));
+});
+
+const missile = (extra) => weapon({ range: 8, tags: ['Homing'], ...extra });
+
+test('cover blocks direct fire, movement and sight, but Homing can go around it', () => {
+  const b = fight([unit('p', 'player', at(1, 2), { scanning: 10, weapons: [weapon({ range: 8 }), missile()] }), unit('e', 'enemy', at(6, 2))]);
+  const problem = (w, extra = {}) => previewAttack(b, { ...b.units[0], ...extra }, w, b.units[1]).problem;
+  assert.deepEqual([problem(0), problem(1)], [null, null]);
+  b.map.cover = [key(at(3, 2)), key(at(3, 1)), key(at(3, 3))];
+  assert.match(problem(0), /can't see/);
+  assert.equal(problem(1), null, 'Scanning finds it and the missile flies around');
+  assert.match(problem(1, { scanning: 4 }), /hasn't picked up/);
+  assert.match(problem(1, { weapons: [weapon(), missile({ range: 5 })] }), /reaches 5|around the cover/, 'the detour is longer than the range');
+  b.map.cover = [key(at(5, 2))];
+  assert.match(problem(1), /behind cover/);
+  b.map.cover = [key(at(2, 2))];
+  assert.equal(problem(1), null, 'firing from cover is fine');
+  assert.ok(!moveOptions(b, b.units[0]).has(key(at(2, 2))));
+});
+
+test('Lock On needs the enemy to be seen or scanned', () => {
+  const b = fight([unit('p', 'player', at(1, 2)), unit('e', 'enemy', at(6, 2))]);
+  b.map.cover = [key(at(3, 2))];
+  assert.throws(() => act(b, { type: 'lockOn', unit: 'p', target: 'e' }), /hasn't picked up/);
+  b.units[0].scanning = 5;
+  act(b, { type: 'lockOn', unit: 'p', target: 'e' });
+});
+
+test('moving past an Opportunity weapon lets its owner attack, once a round', () => {
+  const start = (n = 1, extra = {}) => fight([
+    unit('p', 'player', at(1, 1), { movement: 6, durability: 5, ...extra }),
+    unit('e', 'enemy', at(3, 2), { weapons: [weapon({ opportunity: n, range: 2 })] }),
+  ]);
+  assert.equal(moveTo(start(), at(2, 1)).pending, null, 'arriving next to it is safe');
+  let b = moveTo(start(), at(6, 1));
+  assert.equal(b.pending.unit, 'p');
+  assert.equal(distance(findUnit(b, 'p').hex, at(3, 2)), 1, 'stopped as it steps away');
+  assert.throws(() => act(b, { type: 'endTurn' }), /Opportunity/);
+  const passed = act(b, { type: 'pass' });
+  assert.deepEqual([findUnit(passed, 'p').hex, passed.pending], [at(6, 1), null]);
+  b = act(b, { type: 'opportunity', unit: 'e', weapon: 0 });
+  assert.deepEqual([findUnit(b, 'p').hex, findUnit(b, 'p').durability, findUnit(b, 'p').moved], [at(6, 1), 2, 5]);
+  assert.equal(findUnit(b, 'e').used.weapons, 0, 'it does not use up a turn action');
+  b.units[0].moved = 0;
+  assert.equal(moveTo(b, at(1, 1)).pending, null, 'only once a round');
+  const dead = act(moveTo(start(1, { durability: 1 }), at(6, 1)), { type: 'opportunity', unit: 'e', weapon: 0 });
+  assert.deepEqual([dead.phase, dead.winner, dead.pending], ['over', 'enemy', null]);
+  assert.ok(moveTo(start(2), at(2, 1)).pending, 'Opportunity 2 also covers the approach');
+});
+
+test('Disengage and a safe route avoid Opportunity attacks', () => {
+  const b = fight([
+    unit('p', 'player', at(3, 1), { movement: 3, tactical: [{ name: 'Disengage', kind: 'disengage', distance: 2 }] }),
+    unit('e', 'enemy', at(3, 2), { weapons: [weapon({ opportunity: 1 })] }),
+  ]);
+  assert.ok(moveOptions(b, b.units[0]).get(key(at(5, 1))).risk > 0);
+  assert.equal(act(b, { type: 'tactical', unit: 'p', index: 0, to: at(5, 1) }).pending, null);
 });
 
 test('a block acts together in any order, and only on its own turn', () => {
@@ -175,13 +232,20 @@ test('whole fights with the real data play out legally from any seed', () => {
       blocks: [{ name: 'UCAMs', enemies: ['ucam', 'ucam-disruptor'] }, { name: 'Guns', enemies: ['light-kinetic-cannon', 'light-kinetic-cannon', 'drone'] }],
     });
     assert.equal(new Set(b.units.map((u) => key(u.hex))).size, b.units.length);
-    b = act(b, { type: 'start' });
+    b = act(act(b, { type: 'scatterCover' }), { type: 'start' });
     assert.deepEqual([...b.order].sort(), b.groups.map((g) => g.id).sort());
     while (b.phase === 'fight' && b.round < 90) {
       for (const { id } of unitsIn(b, actingGroup(b)).filter(alive)) {
         const near = () => b.units.filter((u) => alive(u) && u.side !== findUnit(b, id).side).sort((x, y) => distance(x.hex, findUnit(b, id).hex) - distance(y.hex, findUnit(b, id).hex))[0];
         const best = [...moveOptions(b, findUnit(b, id)).values()].sort((x, y) => distance(x.hex, near().hex) - distance(y.hex, near().hex))[0];
         if (best) b = act(b, { type: 'move', unit: id, to: best.hex });
+        for (let n = 0; b.pending; n++) {
+          const [offer] = pendingOffers(b);
+          assert.throws(() => act(b, { type: 'endTurn' }), /Opportunity/);
+          b = act(b, n % 2 ? { type: 'pass' } : { type: 'opportunity', ...offer });
+        }
+        if (b.phase !== 'fight') break;
+        if (!alive(findUnit(b, id))) continue;
         findUnit(b, id).weapons.forEach((w, i) => {
           for (const _ of w.damage) if (b.phase === 'fight' && !previewAttack(b, findUnit(b, id), i, near()).problem) b = act(b, { type: 'attack', unit: id, weapon: i, target: near().id });
         });

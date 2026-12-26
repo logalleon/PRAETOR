@@ -140,6 +140,13 @@ button:disabled { opacity: .5; cursor: default; }
 .hex.overboost { fill: color-mix(in srgb, var(--accent) 28%, var(--hex)); }
 .hex.place { fill: var(--hex); }
 .hex.open:hover { fill: color-mix(in srgb, var(--ink) 30%, var(--hex)); }
+.hex.wall { fill: var(--dim); }
+.hex.open.cover:not(.wall) { fill: var(--hex); }
+.hex.risky { fill: url(#risk); }
+#risk rect { fill: color-mix(in srgb, var(--player) 24%, var(--hex)); }
+#risk path { stroke: var(--enemy); stroke-width: 4; opacity: .55; }
+.offer { margin: -16px -16px 16px; padding: 16px; background: var(--edit-bg); border-bottom: 1px solid var(--accent); }
+.offer ul { margin: 8px 0; }
 .token { cursor: pointer; }
 .token circle, .token rect { fill: var(--side); stroke: var(--hex); stroke-width: 2; }
 .token.player { --side: var(--player); }

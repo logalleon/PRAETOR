@@ -15,7 +15,7 @@ npm test
 - **Loadout:** pick parts and weapons, and change any stat in place. The panel shows cost, Draw, Threat, Overboost, active Role bonuses and why a build isn't legal.
 - **Catalog:** edit every part and weapon in a table. To add one, duplicate the closest match.
 - **Rules:** License caps and prices, the Overboost cap, the starting budget and the price formula.
-- **Combat:** set up players and enemy blocks, then play both sides on a hex map. Attacks show their odds before you roll, and every step can be undone. Enemy stats are in the Catalog.
+- **Combat:** set up players and enemy blocks, then play both sides on a hex map. You can place cover, attacks show their odds before you roll, and every step can be undone. Enemy stats are in the Catalog.
 - **Saved builds:** the table at the bottom updates with every edit and shows what each number was before.
 
 Stat edits stay on the page until you choose **Save to file**. Saving or deleting a build writes to its file straight away. If you or Claude Code change the files directly, the open page picks it up within a couple of seconds.
@@ -55,9 +55,9 @@ A bonus or weapon can carry an `effects` list, which is what changes the numbers
 "effects": [{ "stat": "evasion", "add": 10 }]
 ```
 
-`stat` is one of `durability`, `armor`, `heatRes`, `explosiveRes`, `electricRes`, `accuracy`, `targeting`, `overboostEvery`, `movement`, `evasion`, `underweight` or `damage`. A `damage` effect also needs `sizes`, such as `["Light"]`. Adding `"when": "underweight"` applies it only while a slot is underweight.
+`stat` is one of `durability`, `armor`, `heatRes`, `explosiveRes`, `electricRes`, `accuracy`, `targeting`, `scanning`, `overboostEvery`, `movement`, `evasion`, `underweight` or `damage`. A `damage` effect also needs `sizes`, such as `["Light"]`. Adding `"when": "underweight"` applies it only while a slot is underweight.
 
-A bonus with `"tactical": true` costs a Tactical action in combat. A weapon or enemy attack can have `"limited": 2` for two charges, and `"tags": ["Homing"]`.
+A bonus with `"tactical": true` costs a Tactical action in combat. A weapon or enemy attack can have `"limited": 2` for two charges, `"opportunity": 1` or `2`, and `"tags": ["Homing"]`.
 
 ### Enemies
 
@@ -74,5 +74,7 @@ Conditional effects such as "if you haven't moved" are not applied automatically
 - `createBattle(game, setup)` makes a battle from builds and enemy blocks.
 - `act(battle, action)` returns the battle after one action, or throws an error that says why it isn't allowed. It never changes the battle you pass in.
 - `actionsLeft`, `moveOptions`, `overboostOptions`, `disengageOptions` and `previewAttack` tell you what a unit can do and its odds.
+
+When a move provokes an Opportunity attack, the battle stops with `battle.pending` set. Answer it with an `opportunity` or `pass` action. `pendingOffers(battle)` lists the choices.
 
 Enemy logic can sit on top: read the battle, choose an action, call `act`. The dice are stored in the battle, so the same seed and actions always give the same fight.

@@ -104,6 +104,7 @@ export function assemble(game, build) {
     electricRes: core?.electricRes ?? 0,
     accuracy: 0, // each point is 5%
     targeting: parts.head?.targeting ?? 1, // how many enemies it can Lock On to
+    scanning: parts.head?.scanning ?? 0, // how far away it picks up enemies it can't see
     overboostEvery: rules.combat?.overboostEvery ?? 3,
     movement: mobility?.movement ?? 0,
     evasion: mobility?.evasion ?? 0,
@@ -179,7 +180,7 @@ export function validateGame(game) {
   };
   const checkEffects = (item, list) => {
     for (const e of list ?? []) {
-      const known = ['durability', 'armor', 'heatRes', 'explosiveRes', 'electricRes', 'accuracy', 'targeting', 'overboostEvery', 'movement', 'evasion', 'underweight', 'damage'];
+      const known = ['durability', 'armor', 'heatRes', 'explosiveRes', 'electricRes', 'accuracy', 'targeting', 'scanning', 'overboostEvery', 'movement', 'evasion', 'underweight', 'damage'];
       if (!known.includes(e.stat) || !Number.isFinite(e.add)) errors.push(`${item.name}: bad effect ${JSON.stringify(e)}`);
       else if (e.stat === 'damage' && !Array.isArray(e.sizes)) errors.push(`${item.name}: a damage effect needs "sizes"`);
     }
@@ -187,6 +188,7 @@ export function validateGame(game) {
   // Weapons and enemy attacks can both be Limited and carry tags.
   const checkUse = (w, name) => {
     if (w.limited !== undefined && w.limited !== null && !(Number.isInteger(w.limited) && w.limited > 0)) errors.push(`${name}: "limited" must be a whole number, 1 or more`);
+    if (w.opportunity !== undefined && w.opportunity !== null && ![1, 2].includes(w.opportunity)) errors.push(`${name}: "opportunity" must be 1 or 2`);
     if (w.tags !== undefined && !(Array.isArray(w.tags) && w.tags.every((t) => typeof t === 'string'))) errors.push(`${name}: "tags" must be a list of words`);
   };
   for (const item of [...game.parts, ...game.weapons, ...(game.enemies ?? [])]) {
@@ -199,7 +201,7 @@ export function validateGame(game) {
     needNumbers(p, ['durability', 'threat', 'price', p.part === 'core' ? 'capacity' : 'draw']);
     if (p.part === 'core') needNumbers(p, ['armor', 'heatRes', 'explosiveRes', 'overboostMax']);
     if (p.part === 'core' && p.electricRes !== undefined) needNumbers(p, ['electricRes']);
-    if (p.part === 'head' && p.targeting !== undefined) needNumbers(p, ['targeting']);
+    if (p.part === 'head') needNumbers(p, ['targeting', 'scanning'].filter((f) => p[f] !== undefined));
     if (p.part === 'mobility') needNumbers(p, ['movement', 'evasion']);
     if (p.role !== null && !ROLES.includes(p.role) && !(p.role === 'Any' && p.part === 'core')) errors.push(`${p.name}: unknown Role "${p.role}"`);
     if (!Array.isArray(p.traits) || !Array.isArray(p.bonuses)) errors.push(`${p.name}: needs "traits" and "bonuses" lists`);
@@ -220,7 +222,7 @@ export function validateGame(game) {
   // Enemies may have undecided stats, stored as null.
   for (const e of game.enemies ?? []) {
     const undecided = (v) => v === null || v === undefined;
-    needNumbers(e, ['durability', 'movement', 'evasion', 'armor', 'heatRes', 'explosiveRes', 'electricRes', 'targeting'].filter((f) => !undecided(e[f])));
+    needNumbers(e, ['durability', 'movement', 'evasion', 'armor', 'heatRes', 'explosiveRes', 'electricRes', 'targeting', 'scanning'].filter((f) => !undecided(e[f])));
     if (!undecided(e.threat) && !Number.isFinite(e.threat)) errors.push(`${e.name}: "threat" must be a number`);
     if (e.evasion % 5) errors.push(`${e.name}: enemy Evasion goes in steps of 5%`);
     for (const t of e.tactical ?? []) if (!t.name || (t.kind && !TACTICAL_KINDS.includes(t.kind))) errors.push(`${e.name}: bad tactical action ${JSON.stringify(t)}`);

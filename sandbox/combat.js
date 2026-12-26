@@ -6,7 +6,7 @@
 // later the enemy logic, plays by choosing actions.
 
 import { ACTIONS_PER_TURN, assemble } from './engine.js';
-import { distance, fromCell, key, onMap, reachable, straightLines } from './hex.js';
+import { distance, fromCell, key, linesBetween, onMap, reachable, sameHex, straightLines } from './hex.js';
 
 export const COMBAT_RULES = { lockOnBonus: 2, unarmedDamage: 1 };
 export const CONDITIONS = {
@@ -28,7 +28,8 @@ export const findUnit = (battle, id) => battle.units.find((u) => u.id === id);
 export const alive = (unit) => unit.durability > 0;
 export const actingGroup = (battle) => (battle.phase === 'fight' ? battle.groups.find((g) => g.id === battle.order[battle.turn]) : null);
 export const unitsIn = (battle, group) => battle.units.filter((u) => u.group === group.id);
-const occupied = (battle, except) => new Set(battle.units.filter((u) => alive(u) && u.id !== except.id).map((u) => key(u.hex)));
+/** Hexes a unit can't enter: cover, and other units. */
+const occupied = (battle, except) => new Set([...battle.map.cover, ...battle.units.filter((u) => alive(u) && u.id !== except.id).map((u) => key(u.hex))]);
 
 /** What an enemy still needs before it can fight. Empty when it is ready. Threat may stay undecided. */
 export function missingStats(enemy) {
@@ -70,13 +71,13 @@ export function tacticalProblem(unit) {
 /** Where a unit can move now: a Map of hex key to { hex, cost }. */
 export function moveOptions(battle, unit) {
   if (mobilityProblem(unit, 'move')) return new Map();
-  return reachable(battle.map, unit.hex, unit.movement - unit.moved, occupied(battle, unit));
+  return reachable(battle.map, unit.hex, unit.movement - unit.moved, occupied(battle, unit), riskFor(battle, unit));
 }
 
 /** Overboost covers its own distance plus Movement, in one straight line. */
 export function overboostOptions(battle, unit) {
   if (mobilityProblem(unit, 'overboost')) return new Map();
-  return straightLines(battle.map, unit.hex, unit.overboost + unit.movement, occupied(battle, unit));
+  return straightLines(battle.map, unit.hex, unit.overboost + unit.movement, occupied(battle, unit), riskFor(battle, unit));
 }
 
 export function disengageOptions(battle, unit, tactical) {
@@ -84,15 +85,41 @@ export function disengageOptions(battle, unit, tactical) {
   return reachable(battle.map, unit.hex, tactical.distance, occupied(battle, unit));
 }
 
+/** Cover blocks the line between two hexes only if it blocks both ways the line can lean. */
+export const canSee = (battle, from, to) => linesBetween(from, to).some((line) => !line.some((h) => battle.map.cover.includes(key(h))));
+
+/** Is cover right in front of `to`, on the side facing `from`? */
+export const inCover = (battle, from, to) => linesBetween(from, to).every((line) => line.length && battle.map.cover.includes(key(line.at(-1))));
+
+/** A unit knows about enemies it can see, and any within its Scanning range. */
+export const detects = (battle, unit, target) => canSee(battle, unit.hex, target.hex) || distance(unit.hex, target.hex) <= unit.scanning;
+
+const isJammed = (unit, weapon) => Boolean(unit.conditions.jammed) && !(weapon.melee && weapon.type === 'Kinetic');
+
+/**
+ * The Opportunity attacks others can make as `mover` steps off `hex`: a list of
+ * { unit, weapon } with the weapon's index. Each unit gets one per round.
+ */
+export function opportunities(battle, mover, hex = mover.hex) {
+  const target = { ...mover, hex };
+  return battle.units.filter((u) => u.side !== mover.side && alive(u) && u.reacted !== battle.round).flatMap((u) => u.weapons
+    .map((w, i) => ({ unit: u.id, weapon: i, w }))
+    .filter(({ w, weapon }) => w.opportunity && distance(u.hex, hex) <= w.opportunity && !previewAttack(battle, u, weapon, target, {}, true).problem)
+    .map(({ unit, weapon }) => ({ unit, weapon })));
+}
+const riskFor = (battle, unit) => (hex) => new Set(opportunities(battle, unit, hex).map((o) => o.unit)).size;
+
 /** The enemies a unit is Locked On to, oldest first. */
 export const lockedOn = (battle, unit) => unit.locks.map((id) => findUnit(battle, id)).filter(alive);
 
 /**
  * Everything about an attack before the dice: whether it is allowed, the number
- * needed, the chance to hit, and the damage. `adjust` holds one-off changes to
+ * to beat, the chance to hit, and the damage. `adjust` holds one-off changes to
  * roll, damage and range, for effects the simulator doesn't apply by itself.
+ * An Opportunity attack (`reaction`) happens outside the unit's turn, so it
+ * ignores the turn's actions.
  */
-export function previewAttack(battle, unit, weaponIndex, target, adjust = {}) {
+export function previewAttack(battle, unit, weaponIndex, target, adjust = {}, reaction = false) {
   const { roll: bonus = 0, damage: extra = 0, range: reach = 0 } = adjust;
   const weapon = unit.weapons[weaponIndex];
   const player = unit.side === 'player';
@@ -101,22 +128,30 @@ export function previewAttack(battle, unit, weaponIndex, target, adjust = {}) {
   const points = unit.accuracy + (unit.locks.includes(target.id) ? battle.rules.lockOnBonus : 0);
   const accuracy = points * (player ? 1 : 5) + bonus;
   const needed = (player ? target.evasion / 5 : target.evasion) - accuracy;
-  const away = distance(unit.hex, target.hex);
   const range = weapon.range + reach;
-  const base = weapon.damage[Math.min(unit.fired[weaponIndex], weapon.damage.length - 1)] ?? 0;
+  const homing = weapon.tags.includes('Homing');
+  // A Homing shot flies around cover, so its range is the length of that path.
+  const direct = distance(unit.hex, target.hex);
+  const away = homing && direct && direct <= range && battle.map.cover.length
+    ? reachable(battle.map, unit.hex, range, new Set(battle.map.cover)).get(key(target.hex))?.cost ?? Infinity : direct;
+  const base = weapon.damage[reaction ? 0 : Math.min(unit.fired[weaponIndex], weapon.damage.length - 1)] ?? 0;
   let problem = null;
   if (unit.conditions.stunned) problem = `${unit.name} is Stunned`;
-  else if (unit.conditions.jammed && !(weapon.melee && weapon.type === 'Kinetic')) problem = `${unit.name} is Jammed, so it can only use kinetic melee weapons`;
+  else if (isJammed(unit, weapon)) problem = `${unit.name} is Jammed, so it can only use kinetic melee weapons`;
   else if (!weapon.damage.length) problem = `${weapon.name} has no attack`;
-  else if (unit.fired[weaponIndex] >= weapon.damage.length) problem = `${weapon.name} has already been used this turn`;
-  else if (unit.fired[weaponIndex] === 0 && !actionsLeft(unit)) problem = `${unit.name} has no actions left`;
-  else if (unit.fired[weaponIndex] === 0 && weapon.charges === 0) problem = `${weapon.name} is out of charges`;
+  else if (!reaction && unit.fired[weaponIndex] >= weapon.damage.length) problem = `${weapon.name} has already been used this turn`;
+  else if (!reaction && unit.fired[weaponIndex] === 0 && !actionsLeft(unit)) problem = `${unit.name} has no actions left`;
+  else if ((reaction || unit.fired[weaponIndex] === 0) && weapon.charges === 0) problem = `${weapon.name} is out of charges`;
   else if (target.side === unit.side) problem = `${target.name} is on the same side`;
   else if (!alive(target)) problem = `${target.name} is already destroyed`;
+  else if (homing && !detects(battle, unit, target)) problem = `${unit.name} hasn't picked up ${target.name}`;
+  else if (homing && inCover(battle, unit.hex, target.hex)) problem = `${target.name} is behind cover`;
+  else if (!homing && direct <= range && !canSee(battle, unit.hex, target.hex)) problem = `${unit.name} can't see ${target.name}`;
+  else if (away === Infinity) problem = `${weapon.name} can't reach ${target.name} around the cover`;
   else if (away > range) problem = `${target.name} is ${plural(away, 'hex')} away, and ${weapon.name} reaches ${range}`;
   return {
     problem, sides, accuracy, needed,
-    chance: Math.min(1, Math.max(0, (sides + 1 - needed) / sides)),
+    chance: Math.min(1, Math.max(0, (sides - needed) / sides)),
     damage: Math.max(1, base + extra - (target[RESISTS[weapon.type]] ?? 0)),
   };
 }
@@ -135,11 +170,13 @@ function makeUnit(stats, extra) {
     overboostEvery: stats.overboostEvery ?? 3,
     cooldown: 0, // the d6: Overboost is ready again at 0
     targeting: stats.targeting ?? 1,
+    scanning: stats.scanning ?? 0,
+    reacted: 0, // the last round it made an Opportunity attack
     locks: [],
     conditions: {},
     tactical: structuredClone(stats.tactical ?? []),
-    weapons: weapons.map(({ name, type, range, melee, damage, effect, tags, limited }) => ({
-      name, type, range, melee: Boolean(melee), damage: [...damage], effect: effect ?? '', tags: tags ?? [], limited: limited ?? null, charges: limited ?? null,
+    weapons: weapons.map(({ name, type, range, melee, damage, effect, tags, limited, opportunity }) => ({
+      name, type, range, melee: Boolean(melee), damage: [...damage], effect: effect ?? '', tags: tags ?? [], opportunity: opportunity ?? null, limited: limited ?? null, charges: limited ?? null,
     })),
     ...extra,
     ...freshTurn({ weapons }),
@@ -194,7 +231,7 @@ export function createBattle(game, { players, blocks, cols = 15, rows = 11, seed
   for (const g of groups.filter((x) => x.side === 'player')) g.name = units.find((u) => u.group === g.id).name;
 
   // Line each side up on its own edge, spread over the rows.
-  const map = { cols, rows };
+  const map = { cols, rows, cover: [] }; // cover is a list of hex keys
   for (const side of ['player', 'enemy']) {
     const team = units.filter((u) => u.side === side);
     if (team.length > Math.floor(cols / 3) * rows) throw new Error('The map is too small for this many units');
@@ -208,7 +245,7 @@ export function createBattle(game, { players, blocks, cols = 15, rows = 11, seed
   }
   return {
     map, units, groups, rules,
-    phase: 'deploy', round: 0, order: [], turn: 0, dice: seed >>> 0, winner: null, log: [],
+    phase: 'deploy', round: 0, order: [], turn: 0, dice: seed >>> 0, winner: null, pending: null, log: [],
   };
 }
 
@@ -253,18 +290,101 @@ function checkEnd(battle) {
   const wasOver = battle.phase === 'over';
   battle.phase = standing.size === 2 ? 'fight' : 'over';
   battle.winner = standing.size === 1 ? [...standing][0] : null;
+  if (battle.pending && (battle.phase === 'over' || !alive(findUnit(battle, battle.pending.unit)))) battle.pending = null;
   if (battle.phase === 'over' && !wasOver) {
     battle.log.push({ kind: 'end', text: { player: 'The players win.', enemy: 'The enemies win.' }[battle.winner] ?? 'Nobody is left standing.' });
   }
 }
 
+/**
+ * Walk a unit along a path. If someone can make an Opportunity attack, stop
+ * there and leave the rest in battle.pending until they attack or pass.
+ */
+function walk(battle, { unit: id, path, verb, passed }) {
+  const unit = findUnit(battle, id);
+  let steps = 0;
+  const left = [...path];
+  battle.pending = null;
+  while (left.length && !unit.conditions.stunned && !unit.conditions.immobilized) {
+    if (opportunities(battle, unit).some((o) => !passed.includes(o.unit))) {
+      battle.pending = { unit: id, path: left, verb, passed };
+      break;
+    }
+    unit.hex = left.shift();
+    if (verb === 'moved') unit.moved++;
+    steps++;
+  }
+  if (steps) battle.log.push({ kind: 'move', side: unit.side, text: `${unit.name} ${verb} ${plural(steps, 'hex')}` });
+}
+
+/** The Opportunity attacks waiting for an answer, as { unit, weapon }. */
+export function pendingOffers(battle) {
+  if (!battle.pending) return [];
+  return opportunities(battle, findUnit(battle, battle.pending.unit)).filter((o) => !battle.pending.passed.includes(o.unit));
+}
+
+/** Roll an attack that previewAttack allows, and apply it. */
+function strike(battle, unit, weapon, target, shot, label = '') {
+  const die = roll(battle, shot.sides);
+  const hit = die > shot.needed;
+  if (hit) target.durability = Math.max(0, target.durability - shot.damage);
+  const total = shot.accuracy ? `${die} ${shot.accuracy < 0 ? '-' : '+'} ${Math.abs(shot.accuracy)} = ${die + shot.accuracy}` : die;
+  const evasion = unit.side === 'player' ? `${target.evasion / 5} (Evasion ${target.evasion}%)` : `Evasion ${target.evasion}%`;
+  const result = hit ? `hit for ${shot.damage}${alive(target) ? '' : ', destroyed'}` : 'missed';
+  battle.log.push({
+    kind: hit ? 'hit' : 'miss', side: unit.side,
+    text: `${label}${unit.name} used ${unit.weapons[weapon].name} on ${target.name}: d${shot.sides} ${total} against ${evasion}, ${result}`,
+  });
+}
+
 const ACTIONS = {
+  /** While placing units: put cover on a hex, or take it off. */
+  cover(battle, { hex }) {
+    if (battle.phase !== 'deploy') throw new Error('Place cover before the fight starts');
+    const { cover } = battle.map;
+    if (!onMap(battle.map, hex)) throw new Error('That hex is off the map');
+    if (cover.includes(key(hex))) battle.map.cover = cover.filter((k) => k !== key(hex));
+    else if (battle.units.some((u) => sameHex(u.hex, hex))) throw new Error('A unit is standing there');
+    else cover.push(key(hex));
+  },
+
+  /** While placing units: replace all cover with a random spread between the two sides. */
+  scatterCover(battle) {
+    if (battle.phase !== 'deploy') throw new Error('Place cover before the fight starts');
+    const { cols, rows } = battle.map;
+    const cover = new Set();
+    for (let i = 0; i < Math.round((cols * rows) / 12); i++) {
+      const hex = fromCell(2 + roll(battle, cols - 4) - 1, roll(battle, rows) - 1);
+      if (!battle.units.some((u) => sameHex(u.hex, hex))) cover.add(key(hex));
+    }
+    battle.map.cover = [...cover];
+  },
+
+  /** Answer an Opportunity: attack the moving unit. */
+  opportunity(battle, { unit: id, weapon }) {
+    const { pending } = battle;
+    if (!pendingOffers(battle).some((o) => o.unit === id && o.weapon === weapon)) throw new Error("That unit can't make an Opportunity attack now");
+    const unit = findUnit(battle, id);
+    const target = findUnit(battle, pending.unit);
+    strike(battle, unit, weapon, target, previewAttack(battle, unit, weapon, target, {}, true), 'Opportunity: ');
+    unit.reacted = battle.round;
+    if (unit.weapons[weapon].charges !== null) unit.weapons[weapon].charges--;
+    if (alive(target)) walk(battle, pending);
+  },
+
+  /** Let the moving unit go by. The same units aren't asked again during this move. */
+  pass(battle) {
+    if (!battle.pending) throw new Error('Nothing to pass on');
+    walk(battle, { ...battle.pending, passed: [...battle.pending.passed, ...pendingOffers(battle).map((o) => o.unit)] });
+  },
+
   /** Place a unit anywhere free: before the fight, or as a GM move for pushes, jumps and the like. */
   place(battle, { unit: id, to }) {
     const unit = findUnit(battle, id);
     if (!onMap(battle.map, to)) throw new Error('That hex is off the map');
     if (occupied(battle, unit).has(key(to))) throw new Error('That hex is taken');
     unit.hex = to;
+    if (battle.pending?.unit === id) battle.pending = null;
     if (battle.phase !== 'deploy') battle.log.push({ kind: 'gm', text: `GM moved ${unit.name}` });
   },
 
@@ -284,20 +404,17 @@ const ACTIONS = {
     const unit = ready(battle, id);
     const option = moveOptions(battle, unit).get(key(to));
     if (!option) throw new Error(`${unit.name} can't move there`);
-    unit.hex = option.hex;
-    unit.moved += option.cost;
     unit.used.mobility = 'move';
-    battle.log.push({ kind: 'move', side: unit.side, text: `${unit.name} moved ${plural(option.cost, 'hex')}` });
+    walk(battle, { unit: id, path: option.path, verb: 'moved', passed: [] });
   },
 
   overboost(battle, { unit: id, to }) {
     const unit = ready(battle, id);
     const option = overboostOptions(battle, unit).get(key(to));
     if (!option) throw new Error(`${unit.name} can't Overboost there`);
-    unit.hex = option.hex;
     unit.used.mobility = 'overboost';
     unit.cooldown = unit.overboostEvery;
-    battle.log.push({ kind: 'move', side: unit.side, text: `${unit.name} Overboosted ${plural(option.cost, 'hex')}` });
+    walk(battle, { unit: id, path: option.path, verb: 'Overboosted', passed: [] });
   },
 
   /** Tactical: Lock On to an enemy. Over the Targeting limit, the oldest lock is dropped. */
@@ -308,6 +425,7 @@ const ACTIONS = {
     if (problem) throw new Error(problem);
     if (!target || !alive(target) || target.side === unit.side) throw new Error('Choose an enemy to Lock On to');
     if (unit.locks.includes(targetId)) throw new Error(`Already Locked On to ${target.name}`);
+    if (!detects(battle, unit, target)) throw new Error(`${unit.name} hasn't picked up ${target.name}`);
     if (!unit.targeting) throw new Error(`${unit.name} has no Targeting`);
     unit.locks = [...lockedOn(battle, unit).map((u) => u.id), targetId].slice(-unit.targeting);
     unit.used.tactical = 'Lock On';
@@ -342,21 +460,13 @@ const ACTIONS = {
     if (!unit.weapons[weapon] || !target) throw new Error('Choose a weapon and a target');
     const shot = previewAttack(battle, unit, weapon, target, adjust);
     if (shot.problem) throw new Error(shot.problem);
-    const die = roll(battle, shot.sides);
-    const hit = die >= shot.needed;
+    strike(battle, unit, weapon, target, shot);
     const used = unit.weapons[weapon];
     if (unit.fired[weapon] === 0) { // a weapon's extra attacks are part of the same action
       unit.used.weapons++;
       if (used.charges !== null) used.charges--;
     }
     unit.fired[weapon]++;
-    if (hit) target.durability = Math.max(0, target.durability - shot.damage);
-    const total = shot.accuracy ? `${die} ${shot.accuracy < 0 ? '-' : '+'} ${Math.abs(shot.accuracy)} = ${die + shot.accuracy}` : die;
-    const result = hit ? `hit for ${shot.damage}${alive(target) ? '' : ', destroyed'}` : 'missed';
-    battle.log.push({
-      kind: hit ? 'hit' : 'miss', side: unit.side,
-      text: `${unit.name} used ${used.name} on ${target.name}: d${shot.sides} ${total} against ${unit.side === 'player' ? `${target.evasion / 5} (Evasion ${target.evasion}%)` : `Evasion ${target.evasion}%`}, ${result}`,
-    });
   },
 
   /** GM control: set a unit's Durability by hand. */
@@ -386,6 +496,7 @@ const ACTIONS = {
 
   endTurn(battle) {
     if (battle.phase !== 'fight') throw new Error('No turn to end');
+    if (battle.pending) throw new Error('Answer the Opportunity attack first');
     for (const u of unitsIn(battle, actingGroup(battle))) u.conditions = {}; // they last through the unit's next turn
     nextTurn(battle);
   },
@@ -393,6 +504,7 @@ const ACTIONS = {
 
 function ready(battle, id) {
   const unit = findUnit(battle, id);
+  if (battle.pending) throw new Error('Answer the Opportunity attack first');
   if (!unit || unit.group !== actingGroup(battle)?.id) throw new Error(`It isn't ${unit?.name ?? 'that unit'}'s turn`);
   if (!alive(unit)) throw new Error(`${unit.name} is destroyed`);
   return unit;

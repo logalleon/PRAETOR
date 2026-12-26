@@ -34,10 +34,11 @@ When a decision changes, edit its entry and date it. **Assumptions** are choices
 
 | Attacker | Rolls | Hits when |
 |---|---|---|
-| Player | d20 + Accuracy bonuses | the total matches or exceeds the enemy's Evasion |
-| Enemy | d100 | the roll matches or exceeds the player's Evasion |
+| Player | d20 + Accuracy bonuses | the total **beats** the enemy's Evasion |
+| Enemy | d100 | the roll **beats** the player's Evasion |
 
-- Enemy Evasion is written as a percentage in 5% steps. Each step is one face of a d20, so Evasion 10% needs a 2.
+- Enemy Evasion is written as a percentage in 5% steps. Each step is one face of a d20, so Evasion 10% counts as 2 and is hit on a 3 or more.
+- Beating Evasion replaced "match or exceed" the same day, for both sides. An Evasion of 10% now means a 10% chance to be missed.
 - One point of Accuracy is worth 5%: 1 on a player's d20, or 5 on an enemy's d100.
 - Player Evasion is a percentage, so it can be much finer.
 
@@ -69,6 +70,23 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 - **Lock On:** +2 Accuracy (10%) against one enemy. It lasts, so you do it once per enemy, and again to change targets. You can hold as many locks as your Head's **Targeting** value.
 - **Disrupt:** clears Lock On. Both sides can have it, but typically only higher-Threat enemies do.
 - **Disengage:** move 2 without triggering Opportunity weapons. Seen so far on the Light Mars-Model UCAM.
+
+## Scanning, Homing and Cover
+
+*2026-12-26*
+
+- **Scanning X** is a Head stat. The unit picks up enemies within X hexes, even ones it can't see.
+- **Homing** weapons can fire at any enemy that has been picked up and is in range, seen or not. A unit can pick up an enemy, move toward it, then fire.
+- Homing can't hit an enemy **behind Cover**.
+- Homing can be fired **from Cover**, as long as the path the shot flies isn't longer than its range.
+
+## Opportunity
+
+*2026-12-26*
+
+- Weapons such as shotguns and melee weapons have **Opportunity 1** or **Opportunity 2**. The number is how close an enemy has to be to trigger it.
+- When an enemy moves past a unit with such a weapon, that unit may attack it.
+- Like attacks of opportunity in D&D, this can happen only once each round.
 
 ## Conditions
 
@@ -112,6 +130,7 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 > Durability: 12
 > Armor and all resistances: Nil
 > Evasion: 10%
+> Scanning: 10
 >
 > **Weapons**
 > *Light Rifle:* Range 6, Damage 3 Kinetic
@@ -134,19 +153,39 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 
 Each of these is easy to change. They are not Logan's decisions yet.
 
+### Turns
+
 1. **Turn order is rolled once**, at the start of the fight. Ties roll again.
 2. **The Overboost die drops at the start of that unit's turn.** Used in round 1, Overboost is ready again in round 4.
 3. **A weapon with two attacks is one Weapon System action**, and the attacks can have different targets.
 4. **A Limited charge is spent per action**, not per attack.
-5. **Lock On has no range limit.** Going over your Targeting value drops the oldest lock.
-6. **Enemies have a Targeting value too**, 1 unless their stat block says otherwise. Player Heads have proposed values from 1 to 3.
-7. **Disrupt clears every lock held against the unit that uses it.**
-8. **Conditions last through the unit's next turn.** The GM puts them on and takes them off.
-9. **Every Praetor has an unarmed attack** for 1 kinetic damage at range 1. Enemies don't, unless it is listed.
-10. **Fair on paper** means equal total Threat and a number of units within one of each other. This fits both of Logan's examples for a party of four.
-11. **The Light Mars-Model UCAM is Threat 0**, like the UCAMs in the first example.
-12. **Units block movement**, friend or foe. There is no terrain and no line of sight yet.
-13. **Damage:** Armor reduces kinetic hits, and each resistance reduces its own type. A hit always deals at least 1.
-14. **Units in a block can interleave** their actions.
-15. **Destroyed at 0 Durability.** The fight ends when one side has nobody left.
-16. **Four proposed Role bonuses are marked Tactical:** Shared telemetry, Soft jam, Lead the way and Anchor line.
+5. **Going over your Targeting value drops the oldest lock.** Lock On needs an enemy you can see or have picked up.
+6. **Disrupt clears every lock held against the unit that uses it.**
+7. **Conditions last through the unit's next turn.** The GM puts them on and takes them off.
+8. **Units in a block can interleave** their actions.
+
+### Cover and sight
+
+9. **Cover is a whole hex.** It blocks movement and line of sight. Units don't block sight.
+10. **Weapons without Homing need line of sight.** Sight has no range limit.
+11. **"Behind Cover" means cover is right next to the target**, on the side facing the attacker. Cover further away only hides the target, and Homing can fly around that.
+12. **Units block movement**, friend or foe.
+
+### Opportunity
+
+13. **It triggers when an enemy steps off a hex within the weapon's Opportunity number.** Arriving and stopping there is safe. The attack comes before that step.
+14. **Each unit gets one per round**, whatever weapons it has. It is optional, doesn't use up the unit's own turn, and makes a single attack.
+15. **Overboost triggers it. Disengage and GM moves don't.**
+16. **Moves take the shortest route**, and the safest of the shortest ones.
+
+### Stats
+
+17. **Enemies have a Targeting value too**, 1 unless their stat block says otherwise. Player Heads have proposed Targeting and Scanning values.
+18. **An enemy with no Scanning value only knows about what it can see.**
+19. **Every Praetor has an unarmed attack** for 1 kinetic damage at range 1, without Opportunity. Enemies don't have one unless it is listed.
+20. **All melee weapons have Opportunity 1.** The Harrier Homing Launcher is the only player weapon with Homing.
+21. **Four proposed Role bonuses are marked Tactical:** Shared telemetry, Soft jam, Lead the way and Anchor line.
+22. **Damage:** Armor reduces kinetic hits, and each resistance reduces its own type. A hit always deals at least 1.
+23. **Destroyed at 0 Durability.** The fight ends when one side has nobody left.
+24. **Fair on paper** means equal total Threat and a number of units within one of each other. This fits both of Logan's examples for a party of four.
+25. **The Light Mars-Model UCAM is Threat 0**, like the UCAMs in the first example.
