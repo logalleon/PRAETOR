@@ -22,7 +22,8 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 - [ ] Confirm the Light Mars-Model UCAM's Threat (0 for now).
 - [ ] React to the two draft enemies: Heavy Vulcan-Model UCAM and Mercury-Model Disruptor UCAM.
 - [ ] React to the proposed Targeting and Scanning values on Heads.
-- [ ] Three sample builds now cost more than $20,000: Gladius missile boat ($23,500), Corvus controller ($22,000) and Mixed gun platform ($25,000). Change the builds, the budget or the prices?
+- [ ] Revisit the Gladius missile boat, Corvus controller and Mixed gun platform once Logan's new parts and weapons are in. They dropped their Threat 2 weapons to fit $20,000.
+- [ ] Add the parts and weapons from Logan's spreadsheet.
 - [ ] Check License prices and mission pay against the new part prices.
 - [ ] Railguns: stats, how much damage piercing full cover costs, and which cover stops them.
 - [ ] Should the Swarm Rack use Burst instead of its own text?

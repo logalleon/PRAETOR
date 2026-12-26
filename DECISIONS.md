@@ -194,6 +194,7 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 - **Heads, energy weapons and explosive weapons** each cost $500 more.
 - These come on top of the base prices, so they are minimums: at least $6,500 for a Threat 3 Head, $20,000 for a Threat 10 Core and $29,000 for a Threat 13 Core.
 - Every item follows the formula. This replaces the earlier prices of $3,500 for the shotgun (now $5,500) and $3,000 for the HE Grenade (now $3,500).
+- The **starting budget stays at $20,000**.
 
 The base prices are still proposals. They are in `data/game.json` and under Rules in the sandbox. "Energy" is read as Heat and Electric damage.
 
