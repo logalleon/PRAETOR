@@ -146,13 +146,21 @@ button:disabled { opacity: .5; cursor: default; }
 .token.enemy { --side: var(--enemy); }
 .token text { fill: var(--bg); font-size: 13px; font-weight: 700; text-anchor: middle; pointer-events: none; }
 .token .long { font-size: 10px; }
+.token .longer { font-size: 8.5px; }
 .token .hp { fill: var(--ink); font-size: 12px; font-weight: 600; }
 .token .odds { fill: var(--ink); font-size: 14px; stroke: var(--hex); stroke-width: 4; paint-order: stroke; }
 .token.target :is(circle, rect) { stroke: var(--ink); stroke-dasharray: 4 3; }
 .token.selected :is(circle, rect) { stroke: var(--ink); stroke-width: 4; }
-.token.dead { opacity: .3; }
+.token.dead { opacity: .3; pointer-events: none; }
 .fight .stats { margin-top: 10px; }
-.modes { margin-top: 12px; }
+.modes { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; margin-top: 8px; }
+.modes .label { margin: 0; }
+.modes .chips { align-items: center; }
+.actions-left { margin-top: 12px; }
+.fields button.w2 { justify-self: start; }
+.attack { padding-top: 10px; border-top: 1px solid var(--line); align-items: end; }
+.token .lock { fill: none; stroke: var(--accent); stroke-width: 2.5; pointer-events: none; }
+.token .condition { fill: var(--bad); }
 .targets li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .adjust { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 12px; }
 .adjust .label { flex-basis: 100%; margin: 0; }

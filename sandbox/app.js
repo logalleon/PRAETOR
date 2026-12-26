@@ -16,15 +16,16 @@ const LABELS = {
   name: 'Name', manufacturer: 'Manufacturer', role: 'Role', capacity: 'Capacity', draw: 'Draw', durability: 'Durability',
   armor: 'Armor', heatRes: 'Heat Res', explosiveRes: 'Expl. Res', electricRes: 'Elec. Res', overboostMax: 'Overboost max', movement: 'Movement',
   evasion: 'Evasion %', slots: 'Slots', threat: 'Threat', price: 'Price $', size: 'Size', type: 'Type', range: 'Range', damage: 'Damage',
-  'attacks.0.name': 'Attack', 'attacks.0.damage': 'Damage', 'attacks.0.range': 'Range', 'attacks.0.type': 'Type',
+  targeting: 'Targeting', limited: 'Limited', tags: 'Tags',
 };
 const FIELDS = {
   core: ['capacity', 'durability', 'armor', 'heatRes', 'explosiveRes', 'electricRes', 'overboostMax', 'threat', 'price', 'role'],
-  head: ['draw', 'durability', 'threat', 'price', 'role'],
+  head: ['draw', 'durability', 'targeting', 'threat', 'price', 'role'],
   mountpoints: ['draw', 'durability', 'threat', 'price', 'role', 'slots'],
   mobility: ['draw', 'durability', 'movement', 'evasion', 'threat', 'price', 'role'],
-  weapon: ['damage', 'range', 'threat', 'price', 'size', 'type'],
-  enemy: ['threat', 'durability', 'movement', 'evasion', 'armor', 'heatRes', 'explosiveRes', 'electricRes', 'attacks.0.name', 'attacks.0.damage', 'attacks.0.range', 'attacks.0.type'],
+  weapon: ['damage', 'range', 'limited', 'threat', 'price', 'size', 'type'],
+  enemy: ['threat', 'durability', 'movement', 'evasion', 'armor', 'heatRes', 'explosiveRes', 'electricRes', 'targeting'],
+  attack: ['name', 'damage', 'range', 'type', 'limited', 'tags'],
 };
 const typeOf = (item) => item.part ?? 'weapon';
 
@@ -64,7 +65,7 @@ const KINDS = {
   signed: { show: (v) => String(v ?? ''), parse: (s) => (s.trim() !== '' && Number.isFinite(Number(s)) ? Number(s) : undefined) },
   cap: { show: (v) => String(v ?? ''), parse: (s) => (s.trim() === '' ? null : number(s)) },
   signedCap: { show: (v) => String(v ?? ''), parse: (s) => (s.trim() === '' ? null : KINDS.signed.parse(s)) },
-  flag: { show: (v) => (v ? 'yes' : 'no'), parse: (s) => s === 'yes' },
+  tags: { show: (v) => (v ?? []).join(', '), parse: (s) => s.split(',').map((x) => x.trim()).filter(Boolean) },
   choice: { show: (v) => v ?? '', parse: (s) => s || null },
   damage: {
     show: (v) => v.join(' + '),
@@ -82,21 +83,20 @@ const KINDS = {
     },
   },
 };
-const KIND_OF = { slots: 'slots', damage: 'damage', role: 'choice', type: 'choice', size: 'choice', name: 'name', manufacturer: 'text' };
+const KIND_OF = { slots: 'slots', damage: 'damage', role: 'choice', type: 'choice', size: 'choice', name: 'name', manufacturer: 'text', limited: 'cap' };
 // An enemy's numbers can be blank, which means not decided yet.
-const ENEMY_KIND = { name: 'name', manufacturer: 'text', threat: 'signedCap', 'attacks.0.name': 'name', 'attacks.0.damage': 'damage', 'attacks.0.type': 'choice' };
+const ENEMY_KIND = { name: 'name', manufacturer: 'text', threat: 'signedCap', damage: 'damage', type: 'choice', tags: 'tags' };
 
 function input(path, kind, label, extra = '') {
   const attrs = `data-path="${esc(path)}" data-kind="${kind}" aria-label="${esc(label)}" ${extra}`;
   const text = KINDS[kind].show(read(state.game, path));
-  if (kind === 'choice' || kind === 'flag') {
+  if (kind === 'choice') {
     const field = path.split('/')[1].split('.').pop();
     const item = rootOf(state.game, path.split('/')[0]);
     const options = {
       role: [['', 'None'], ...ROLES.map((r) => [r, r]), ...(item.part === 'core' ? [['Any', 'Any']] : [])],
       type: [...(path.includes('attacks') ? [] : [['', 'None']]), ...DAMAGE_TYPES.map((t) => [t, t])],
       size: (item.size === 'Unique' ? ['Unique'] : SIZES).map((s) => [s, s]),
-      moveAfterAttack: [['no', 'Not allowed'], ['yes', 'Allowed']],
       threatCapScope: [['mech', 'The whole mech'], ['item', 'Each item']],
     }[field];
     return `<select ${attrs}>${options.map(([v, n]) => `<option value="${v}" ${v === text ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
@@ -209,7 +209,7 @@ function sheet() {
       ${u.electricRes || old.electricRes ? `<div class="full"><dt>Elec. Res</dt><dd>${u.electricRes}${was('electricRes')}</dd></div>` : ''}
       <div class="full"><dt>Overboost</dt><dd>${u.overboost}${was('overboost')}</dd>
         <p>${u.spare} spare Capacity + ${u.underweight} Underweight, max ${u.overboostMax}. Full burst is ${u.burst} hexes.</p></div>
-      <div class="full"><dt>Total damage if everything hits</dt><dd>${u.damage}${was('damage')}</dd></div>
+      <div class="full"><dt>Most damage in one turn, using two weapons</dt><dd>${u.damage}${was('damage')}</dd></div>
     </dl>
     <h3>Weapons</h3><ul>${u.weapons.map((w) => line(esc(w.name), `${w.damage.length ? `${w.damage.join(' + ')} ${esc(w.type ?? '')}, ${w.melee ? 'melee' : `range ${w.range}`}` : 'no attack'}${w.effect ? `<br><small>${esc(w.effect)}</small>` : ''}`)).join('') || '<li class="off">None mounted</li>'}</ul>
     <h3>Role bonuses${roles ? ` (${roles})` : ''}</h3>
@@ -239,13 +239,17 @@ function compareView() {
 const catalogTabs = (type) => `<div class="chips">${Object.entries(TYPE_TABS).map(([k, n]) => `<button data-act="catalog" data-id="${k}" data-key="cat-${k}" aria-pressed="${k === type}">${n}</button>`).join('')}</div>`;
 
 function enemyCatalogView() {
-  const fields = ['name', 'manufacturer', ...FIELDS.enemy];
-  const cell = (e, f) => (f.startsWith('attacks') && !e.attacks.length ? '' : input(`${e.id}/${f}`, ENEMY_KIND[f] ?? 'cap', `${e.name}: ${LABELS[f]}`, `${['manufacturer', 'attacks.0.name'].includes(f) ? 'class="txt"' : ''} placeholder="${f === 'manufacturer' ? '' : '?'}"`));
-  return `<div class="head">${catalogTabs('enemy')}<p>Evasion is the number a player's d20 must reach. Leave a number blank if it isn't decided.</p></div>
-    <div class="scroll catalog"><table><thead><tr>${fields.map((f) => `<th class="left">${f === 'evasion' ? 'Evasion' : LABELS[f]}</th>`).join('')}<th></th></tr></thead><tbody>
-    ${(state.game.enemies ?? []).map((e) => `<tr title="${esc(e.note)}">${fields.map((f) => `<td class="left">${cell(e, f)}</td>`).join('')}
-      <td><button data-act="copy" data-id="${e.id}">Duplicate</button> <button data-act="delete-item" data-id="${e.id}">Delete</button></td></tr>`).join('')}
-    </tbody></table></div>`;
+  const field = (e, path, f, cls = '') => `<label class="${cls}"><span>${f === 'evasion' ? 'Evasion %' : LABELS[f]}</span>${input(`${e.id}/${path}`, ENEMY_KIND[f] ?? 'cap', `${e.name}: ${LABELS[f]}`, ['tags', 'limited', 'manufacturer'].includes(f) ? '' : 'placeholder="?"')}</label>`;
+  return `<div class="head">${catalogTabs('enemy')}<p>Enemy Evasion goes in steps of 5%. Leave a number blank if it isn't decided.</p></div>
+    <div class="rules">${(state.game.enemies ?? []).map((e) => `<div class="item">
+      <div class="row">${field(e, 'name', 'name', 'wide')}${field(e, 'manufacturer', 'manufacturer')}
+        <button data-act="copy" data-id="${e.id}">Duplicate</button><button data-act="delete-item" data-id="${e.id}">Delete</button></div>
+      <p class="hint">${e.draft ? 'Draft stats. ' : ''}${esc(e.note)}</p>
+      <div class="fields">${FIELDS.enemy.map((f) => field(e, f, f)).join('')}</div>
+      ${e.attacks.map((a, i) => `<div class="fields attack">${FIELDS.attack.map((f) => field(e, `attacks.${i}.${f}`, f, ['name', 'tags'].includes(f) ? 'w2' : '')).join('')}
+        <button class="w2" data-act="remove-attack" data-id="${e.id}/${i}">Remove attack</button></div>`).join('')}
+      <p style="margin-top:12px"><button data-act="add-attack" data-id="${e.id}" data-key="add-attack-${e.id}">Add attack</button></p>
+      ${e.tactical?.length ? `<p class="hint">Tactical: ${e.tactical.map((t) => `${esc(t.name)}. ${esc(t.text)}`).join(' ')}</p>` : ''}</div>`).join('')}</div>`;
 }
 
 function catalogView() {
@@ -269,7 +273,7 @@ function rulesView() {
     <div class="item"><h2>Core rules</h2><div class="fields" style="grid-template-columns:1fr 1fr">
       ${field('Starting budget $', 'startingBudget')}${field('Overboost cap', 'overboostCap')}
       ${field('A Role Core counts as', 'coreCountsAs')}${field('Threat cap applies to', 'threatCapScope', 'choice')}
-      ${rules.combat ? field('Rounds between Overboosts', 'combat.overboostEvery') + field('Move after attacking', 'combat.moveAfterAttack', 'flag') : ''}
+      ${rules.combat ? field('Overboost cooldown, turns', 'combat.overboostEvery') + field('Lock On Accuracy, 5% each', 'combat.lockOnBonus') + field('Unarmed damage', 'combat.unarmedDamage') : ''}
     </div></div>
     <div class="item"><h2>Licenses</h2><table><thead><tr><th>License</th><th class="left">Price $</th><th class="left">Threat cap</th><th class="left">Pay per mission $</th></tr></thead><tbody>
       ${rules.licenses.map((l, i) => `<tr><td>${esc(l.name)}</td><td>${input(`rules/licenses.${i}.price`, 'num', `License ${l.name} price`)}</td>
@@ -488,6 +492,17 @@ const actions = {
     }
     render();
     toast(`Added ${name}. Rename it in the Catalog.`);
+  },
+  'add-attack': (id) => {
+    findEnemy(state.game, id).attacks.push({ name: 'New attack', type: 'Kinetic', range: null, melee: false, damage: [] });
+    render();
+  },
+  'remove-attack': (arg) => {
+    const before = structuredClone(state.game);
+    const [id, i] = arg.split('/');
+    findEnemy(state.game, id).attacks.splice(i, 1);
+    render();
+    toast('Removed the attack', restore(before));
   },
   'delete-item': (id) => {
     const before = structuredClone(state.game);

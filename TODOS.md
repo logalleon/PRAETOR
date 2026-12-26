@@ -4,30 +4,38 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 
 ## Questions for Logan
 
-### Enemies
-
-- [ ] What is the Light Kinetic Cannon's Threat? The simulator leaves it out of the total until it is set.
-- [ ] Which player Cores have Electric Resistance, and which weapons deal electric damage? None do yet.
-- [ ] Real stats for the UCAMs and drones. The current ones are placeholders.
-- [ ] How does the number of enemies count toward a fair fight? By total Threat alone, one Threat 0 UCAM is as fair as four. One fix is to match the number of units first, then Threat.
-- [ ] Can blocks be formed or joined mid-fight, for example by reinforcements?
-- [ ] Can an enemy be a full Praetor build? Its Evasion percentage would need turning into a d20 number.
-
 ### Combat rules
 
-- [ ] Confirm or change the numbered assumptions in DECISIONS.md.
-- [ ] What gives Accuracy? No part or weapon has it yet.
-- [ ] Player effects that change Evasion by a percentage (Soft jam, Resonance lock, the Harrier) now hit enemies on a d20 scale. Is 10% simply 2 points?
-- [ ] "Match or exceed" means Evasion 1 is the same as 0, since every roll is at least 1. Should real Evasion start at 2?
+- [ ] **What does Homing do?** The simulator shows the tag but gives it no effect.
+- [ ] **How do Opportunity weapons work?** What triggers them, how often, and which weapons have the tag? Until then, Disengage is just a 2-hex Tactical move.
+- [ ] "Match or exceed" makes Evasion 5% weaker than it reads. Evasion 10% needs a 2 on the d20, so it is still hit 95% of the time, and Evasion 5% does nothing. Requiring the roll to *exceed* Evasion would fix it for both dice.
+- [ ] Is Disrupt only for locks on yourself, or can it protect an ally?
+- [ ] How long do Stunned, Immobilized and Jammed last, and what causes them?
+- [ ] What damage does an unarmed attack do?
+- [ ] Besides Lock On, what gives Accuracy?
 - [ ] Do natural 1s and 20s do anything?
 - [ ] Terrain: cover, obstacles, rough ground, height and line of sight.
+- [ ] Confirm or change the numbered assumptions in DECISIONS.md.
+
+### Parts and enemies
+
+- [ ] Confirm the Light Mars-Model UCAM's Threat (0 for now).
+- [ ] React to the three draft enemies: Swift-Model Scout Drone, Heavy Vulcan-Model UCAM and Mercury-Model Disruptor UCAM.
+- [ ] React to the proposed Targeting values on Heads.
+- [ ] Which player weapons should be Limited, and which frames shorten the Overboost cooldown, Disrupt or Resupply? None do yet.
+- [ ] Which player Cores have Electric Resistance, and which weapons deal electric damage? None do yet.
+- [ ] Review the proposed Role bonuses against the new turn. A third weapon now adds choice, not damage, because a turn fires two at most.
+- [ ] Can an enemy be a full Praetor build?
+- [ ] Can blocks be formed or joined mid-fight, for example by reinforcements?
 
 ## Simulator
 
-- [x] Hex grid, turn order, blocks, movement, Overboost, attacks and damage
+- [x] Hex grid, turn order, blocks, movement, attacks and damage
 - [x] Both sides controlled by hand
-- [ ] Structured versions of conditional effects, such as "if you haven't moved". For now they show as reminders, and you apply them with the attack adjustments and the GM controls.
+- [x] Two-action turns, Overboost cooldown, Lock On, Disrupt, Disengage, Limited weapons and conditions
+- [ ] Homing and Opportunity, once their rules are decided
+- [ ] Structured versions of conditional effects, such as "if you haven't moved" or "the target is Jammed". For now you apply them with the attack adjustments and the GM controls.
 - [ ] Enemy logic, once Logan writes the rules for it
 - [ ] Terrain, once its rules are decided
 - [ ] Save and reload named encounters
-- [ ] Run a fight many times without the page, to test whether matching Threat is really fair (needs enemy logic)
+- [ ] Run a fight many times without the page, to test what makes a fight fair (needs enemy logic)

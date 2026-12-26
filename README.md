@@ -45,7 +45,7 @@ Most stats and prices are still proposals. These rules are open too, and the san
 - The Threat cap applies to the whole mech. You can switch it to each item under Rules.
 - "Choose one weapon" bonuses go to the weapon that gains most, and apply to each of its attacks.
 
-Total damage is the sum of every weapon's attacks if they all hit, before armor. It leaves out conditional effects such as "if you haven't moved", which appear as text only.
+Damage is the most a build can deal in one turn, before armor: its two best weapons, with every attack hitting. A turn has at most two Weapon System actions. It leaves out conditional effects such as "if you haven't moved", which appear as text only.
 
 ### Effects
 
@@ -55,7 +55,13 @@ A bonus or weapon can carry an `effects` list, which is what changes the numbers
 "effects": [{ "stat": "evasion", "add": 10 }]
 ```
 
-`stat` is one of `durability`, `armor`, `heatRes`, `explosiveRes`, `electricRes`, `accuracy`, `movement`, `evasion`, `underweight` or `damage`. A `damage` effect also needs `sizes`, such as `["Light"]`. Adding `"when": "underweight"` applies it only while a slot is underweight.
+`stat` is one of `durability`, `armor`, `heatRes`, `explosiveRes`, `electricRes`, `accuracy`, `targeting`, `overboostEvery`, `movement`, `evasion`, `underweight` or `damage`. A `damage` effect also needs `sizes`, such as `["Light"]`. Adding `"when": "underweight"` applies it only while a slot is underweight.
+
+A bonus with `"tactical": true` costs a Tactical action in combat. A weapon or enemy attack can have `"limited": 2` for two charges, and `"tags": ["Homing"]`.
+
+### Enemies
+
+Enemies are in the `enemies` list. A `null` stat is undecided, and `"draft": true` marks a proposal. Evasion is a percentage in steps of 5. Entries in an enemy's `tactical` list can have a `kind` the simulator understands, `disengage` or `disrupt`. Without one, using it only spends the action.
 
 ## Combat simulator
 
@@ -67,6 +73,6 @@ Conditional effects such as "if you haven't moved" are not applied automatically
 
 - `createBattle(game, setup)` makes a battle from builds and enemy blocks.
 - `act(battle, action)` returns the battle after one action, or throws an error that says why it isn't allowed. It never changes the battle you pass in.
-- `moveOptions`, `overboostOptions` and `previewAttack` list what a unit can do and its odds.
+- `actionsLeft`, `moveOptions`, `overboostOptions`, `disengageOptions` and `previewAttack` tell you what a unit can do and its odds.
 
 Enemy logic can sit on top: read the battle, choose an action, call `act`. The dice are stored in the battle, so the same seed and actions always give the same fight.

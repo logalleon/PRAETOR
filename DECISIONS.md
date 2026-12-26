@@ -37,49 +37,106 @@ When a decision changes, edit its entry and date it. **Assumptions** are choices
 | Player | d20 + Accuracy bonuses | the total matches or exceeds the enemy's Evasion |
 | Enemy | d100 | the roll matches or exceeds the player's Evasion |
 
-- Enemy Evasion moves in 5% steps, because each step is one face of a d20.
+- Enemy Evasion is written as a percentage in 5% steps. Each step is one face of a d20, so Evasion 10% needs a 2.
+- One point of Accuracy is worth 5%: 1 on a player's d20, or 5 on an enemy's d100.
 - Player Evasion is a percentage, so it can be much finer.
+
+## Action economy
+
+*2026-12-26*
+
+Each turn, players and enemies alike can take:
+
+- one **Mobility** or **Weapon System** action, and
+- one **Tactical** or **Weapon System** action.
+
+So a turn is at most two actions, with at most one Mobility and one Tactical among them.
+
+### Mobility
+
+- **Move:** up to your Movement in hexes. You can interrupt it to fire, such as move 2, shoot, move 2.
+- **Overboost:** up to Overboost + Movement hexes in a straight line. It can't be interrupted, and you don't have to go the full distance.
+- After an Overboost, set a d6 to 3. Lower it by 1 each turn. When it is gone, you can Overboost again. Some Praetor frames can shorten this.
+
+### Weapon System
+
+- Use a weapon on one mount point. The same weapon can't be fired twice in a turn.
+- **Limited N:** the weapon has N charges, tracked with a die from the start of combat. They come back only with a **Resupply**, usually after combat or from some special frames.
+
+### Tactical
+
+- Any Praetor frame bonus marked **Tactical**.
+- **Lock On:** +2 Accuracy (10%) against one enemy. It lasts, so you do it once per enemy, and again to change targets. You can hold as many locks as your Head's **Targeting** value.
+- **Disrupt:** clears Lock On. Both sides can have it, but typically only higher-Threat enemies do.
+- **Disengage:** move 2 without triggering Opportunity weapons. Seen so far on the Light Mars-Model UCAM.
+
+## Conditions
+
+*2026-12-26*
+
+| Condition | Effect |
+|---|---|
+| Stunned | No actions. The unit skips a turn. |
+| Immobilized | Can't move. |
+| Jammed | Can't use weapon systems. Kinetic melee weapons, unarmed melee and some system-specific kinetic actions still work. |
 
 ## Enemy Threat
 
 *2026-12-26*
 
 - Enemies have a Threat rating, as players do.
-- In general, a fair fight matches the enemies' total Threat to the players' total Threat.
+- A fair fight matches total Threat **and takes the number of units into account**.
 - Against a party of new Threat 0 players, either of these is fair:
   - four Threat 0 UCAMs
   - one Threat 1 UCAM and two drones at Threat -1/2 each
 - Some enemies have slightly negative Threat, because they have 0 Evasion and usually die in one hit.
 
-## Enemy stat block
+## Enemy stat blocks
 
 *2026-12-26*
 
-A stat block has Movement, Durability, Armor, Heat Res., Explosive Res., Electric Res. and Evasion, then a list of attacks, each with a range and damage. "Nil" means none, stored as 0. In the data, `null` means "not decided yet".
+"Nil" means none, stored as 0. In the data, `null` means "not decided yet". Enemies marked `"draft": true` in `data/game.json` are proposals, not decisions.
 
 > **Cortez United Light Kinetic Cannon** (stationary)
+> Threat: 0
 > Movement: Nil
 > Durability: 3
-> Armor: Nil
-> Heat Res.: Nil
-> Explosive Res.: Nil
-> Electric Res.: Nil
+> Armor and all resistances: Nil
 > Evasion: 0
 >
 > **Attacks**
 > *Kinetic Rounds:* Range 8, Damage 2 Kinetic
+
+> **Hylex Adaptive Systems Light Mars-Model Kinetic UCAM**
+> Mobility: 4
+> Durability: 12
+> Armor and all resistances: Nil
+> Evasion: 10%
+>
+> **Weapons**
+> *Light Rifle:* Range 6, Damage 3 Kinetic
+> *Shoulder Light Seeking Missiles:* Range 8, Damage 2 Kinetic, Homing
+>
+> **Tactical**
+> *Disengage:* Move 2 without triggering Opportunity weapons
 
 ## Assumptions in the simulator
 
 Each of these is easy to change. They are not Logan's decisions yet.
 
 1. **Turn order is rolled once**, at the start of the fight. Ties roll again.
-2. **A turn is movement plus every weapon.** A unit can move up to its Movement and fire each weapon once. A weapon with two attacks can split them between targets.
-3. **Attacking ends a unit's normal movement.** Otherwise the Skirmish Legs bonus, "after you attack, you may move 1 hex", would do little. It is a switch under Rules.
-4. **Overboost is a separate straight-line move**, allowed before or after attacking, so a glass cannon can shoot and then retreat. Used in round 1, it is ready again in round 4.
-5. **Units block movement**, friend or foe. There is no terrain and no line of sight yet.
-6. **Damage:** Armor reduces kinetic hits, Heat Res. heat hits and Explosive Res. explosive hits and Electric Res. electric hits. A hit always deals at least 1. This comes from the parts draft.
-7. **Units in a block can interleave.** One can move, another attack, and the first attack after that.
-8. **Destroyed at 0 Durability.** The fight ends when one side has nobody left.
-9. **Electric is a fourth damage type**, taken from the Electric Res. line. Player Cores have 0 Electric Res. unless one is set.
-10. **UCAM and drone stats are placeholders.** Only their Threat, and the drone's 0 Evasion, come from Logan.
+2. **The Overboost die drops at the start of that unit's turn.** Used in round 1, Overboost is ready again in round 4.
+3. **A weapon with two attacks is one Weapon System action**, and the attacks can have different targets.
+4. **A Limited charge is spent per action**, not per attack.
+5. **Lock On has no range limit.** Going over your Targeting value drops the oldest lock.
+6. **Enemies have a Targeting value too**, 1 unless their stat block says otherwise. Player Heads have proposed values from 1 to 3.
+7. **Disrupt clears every lock held against the unit that uses it.**
+8. **Conditions last through the unit's next turn.** The GM puts them on and takes them off.
+9. **Every Praetor has an unarmed attack** for 1 kinetic damage at range 1. Enemies don't, unless it is listed.
+10. **Fair on paper** means equal total Threat and a number of units within one of each other. This fits both of Logan's examples for a party of four.
+11. **The Light Mars-Model UCAM is Threat 0**, like the UCAMs in the first example.
+12. **Units block movement**, friend or foe. There is no terrain and no line of sight yet.
+13. **Damage:** Armor reduces kinetic hits, and each resistance reduces its own type. A hit always deals at least 1.
+14. **Units in a block can interleave** their actions.
+15. **Destroyed at 0 Durability.** The fight ends when one side has nobody left.
+16. **Four proposed Role bonuses are marked Tactical:** Shared telemetry, Soft jam, Lead the way and Anchor line.

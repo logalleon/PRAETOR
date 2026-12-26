@@ -3,8 +3,8 @@
 
 import { assemble } from './engine.js';
 import {
-  act, actingGroup, alive, createBattle, findUnit, missingStats, moveOptions,
-  overboostOptions, overboostReady, previewAttack, unitsIn,
+  CONDITIONS, act, actingGroup, actionsLeft, alive, createBattle, disengageOptions, findUnit, lockedOn, missingStats,
+  mobilityProblem, moveOptions, overboostOptions, previewAttack, tacticalProblem, unitsIn,
 } from './combat.js';
 import { allHexes, fromCell, key, toCell } from './hex.js';
 
@@ -13,14 +13,14 @@ const signed = (n) => (n > 0 ? `+${n}` : String(n));
 const percent = (x) => `${Math.round(x * 100)}%`;
 const MAPS = { small: ['Small', 11, 9], medium: ['Medium', 15, 11], large: ['Large', 21, 15] };
 const NO_ADJUST = { roll: 0, damage: 0, range: 0 };
-const STORE = 'praetor-combat-1';
+const STORE = 'praetor-combat-2';
 
 /** `ctx` gives the page's current game and builds, and its render and toast. */
 export function createCombatView(ctx) {
   const c = {
     setup: null, battle: null, history: [],
     selected: null,
-    mode: 'move', // move, overboost, place, or a weapon's index
+    mode: 'move', // move, overboost, place, lock, tactical-N, or a weapon's index
     adjust: { ...NO_ADJUST },
   };
   try {
@@ -61,7 +61,8 @@ export function createCombatView(ctx) {
     c.battle = next;
     if (action.type === 'attack') c.adjust = { ...NO_ADJUST };
     if (action.type === 'start' || action.type === 'endTurn') c.selected = null;
-    if (action.type !== 'setDurability') pickUnit();
+    if (['lockOn', 'tactical', 'overboost'].includes(action.type)) c.mode = 'move';
+    if (!['setDurability', 'setCondition', 'resupply'].includes(action.type)) pickUnit();
     remember();
     ctx.render();
   }
@@ -77,8 +78,8 @@ export function createCombatView(ctx) {
   function enemyLine(e) {
     const missing = missingStats(e);
     if (missing.length) return `<span class="over">Needs ${esc(missing.join(', '))}</span>`;
-    const attacks = e.attacks.map((a) => `${esc(a.name)} ${a.damage.join(' + ')} ${esc(a.type)}, range ${a.range}`).join('; ');
-    return `Threat ${e.threat ?? 'not set'}, Durability ${e.durability}, Evasion ${e.evasion}, Move ${e.movement}. ${attacks}`;
+    const attacks = e.attacks.map((a) => `${esc(a.name)} ${a.damage.join(' + ')} ${esc(a.type)}, ${a.melee ? 'melee' : `range ${a.range}`}`).join('; ');
+    return `${e.draft ? 'Draft. ' : ''}Threat ${e.threat ?? 'not set'}, Durability ${e.durability}, Evasion ${e.evasion}%, Move ${e.movement}. ${attacks}`;
   }
 
   function setupView() {
@@ -89,10 +90,14 @@ export function createCombatView(ctx) {
     const foes = s.blocks.flatMap((b) => b.enemies).map((id) => enemies.find((e) => e.id === id));
     const threat = (list) => list.reduce((n, x) => n + (x.threat ?? 0), 0);
     const unset = [...new Set(foes.filter((e) => e.threat === null).map((e) => e.name))];
+    const more = (n, word) => (n === 0 ? `the same ${word}` : `${Math.abs(n)} ${n > 0 ? 'more' : 'less'} ${word}`);
+    const gap = threat(foes) - threat(units);
+    const extra = foes.length - units.length;
+    const verdict = gap === 0 && Math.abs(extra) <= 1 ? 'Fair on paper.' : `The enemies have ${more(gap, 'Threat')} and ${extra === 0 ? 'the same number of units' : `${Math.abs(extra)} ${extra > 0 ? 'more' : 'fewer'} unit${Math.abs(extra) === 1 ? '' : 's'}`}.`;
     return `<div class="head"><h2>Set up a fight</h2><p>Uses the stats on this page, including edits you haven't saved.</p>
         <span class="right row"><label><span>Map</span><select data-combat="map" data-key="combat-map">${Object.entries(MAPS).map(([k, [n, w, h]]) => `<option value="${k}" ${k === s.map ? 'selected' : ''}>${n}, ${w} by ${h}</option>`).join('')}</select></label>
         <button class="primary" data-act="combat-create" data-key="combat-create">Place units</button></span></div>
-      <p class="balance"><b>Players:</b> ${units.length}, total Threat ${threat(units)}. <b>Enemies:</b> ${foes.length}, total Threat ${threat(foes)}${unset.length ? `, not counting ${esc(unset.join(', '))}, which has no Threat yet` : ''}.</p>
+      <p class="balance"><b>Players:</b> ${units.length}, total Threat ${threat(units)}. <b>Enemies:</b> ${foes.length}, total Threat ${threat(foes)}${unset.length ? `, not counting ${esc(unset.join(', '))}, which has no Threat yet` : ''}. ${units.length && foes.length ? verdict : ''}</p>
       <div class="rules">
         <div class="item"><h2>Players</h2><ul class="pickers">${ctx.builds().map((b) => {
           const u = assemble(game, b);
@@ -129,25 +134,31 @@ export function createCombatView(ctx) {
       options = new Map(allHexes(battle.map).filter((h) => !taken.has(key(h))).map((h) => [key(h), h]));
     } else if (canAct && mode === 'move') options = moveOptions(battle, unit);
     else if (canAct && mode === 'overboost') options = overboostOptions(battle, unit);
+    else if (canAct && tacticalIndex(mode) !== null) options = disengageOptions(battle, unit, unit.tactical[tacticalIndex(mode)]);
+    const lockable = (u) => canAct && mode === 'lock' && alive(u) && u.side !== unit.side && !unit.locks.includes(u.id);
 
     const hexes = allHexes(battle.map).map((h) => {
       const open = options.has(key(h));
-      return `<polygon points="${polygon(center(h), S - 1)}" class="hex ${open ? `open ${mode}` : ''}" ${open ? `data-act="combat-hex" data-id="${key(h)}"` : ''}/>`;
+      return `<polygon points="${polygon(center(h), S - 1)}" class="hex ${open ? `open ${tacticalIndex(mode) !== null ? 'move' : mode}` : ''}" ${open ? `data-act="combat-hex" data-id="${key(h)}"` : ''}/>`;
     });
     const group = actingGroup(battle);
     const tokens = [...battle.units].sort((a, b) => alive(a) - alive(b)).map((u) => {
       const [x, y] = center(u.hex);
       const shot = aiming && alive(u) && u.side !== unit.side ? previewAttack(battle, unit, mode, u, c.adjust) : null;
-      const cls = ['token', u.side, alive(u) ? '' : 'dead', u.id === c.selected ? 'selected' : '', u.group === group?.id ? 'acting' : '', shot && !shot.problem ? 'target' : ''].join(' ');
+      const cls = ['token', u.side, alive(u) ? '' : 'dead', u.id === c.selected ? 'selected' : '', u.group === group?.id ? 'acting' : '', (shot && !shot.problem) || lockable(u) ? 'target' : ''].join(' ');
       const shape = u.side === 'player' ? `<circle cx="${x}" cy="${y - 3}" r="18"/>` : `<rect x="${x - 16}" y="${y - 19}" width="32" height="32" rx="2"/>`;
       return `<g class="${cls}" data-act="combat-unit" data-id="${u.id}"><title>${esc(u.name)}, ${u.durability} of ${u.maxDurability} Durability</title>${shape}
-        <text class="${initials(u.name).length > 3 ? 'long' : ''}" x="${x}" y="${y + 1}">${esc(initials(u.name))}</text>
+        <text class="${['', 'long', 'longer'][Math.max(0, Math.min(2, initials(u.name).length - 3))]}" x="${x}" y="${y + 1}">${esc(initials(u.name))}</text>
         ${alive(u) ? `<text class="hp" x="${x}" y="${y + 26}">${u.durability}/${u.maxDurability}</text>` : ''}
-        ${shot && !shot.problem ? `<text class="odds" x="${x}" y="${y - 22}">${percent(shot.chance)}</text>` : ''}</g>`;
+        ${alive(u) ? Object.keys(u.conditions).map((k, i) => `<text class="hp condition" x="${x + 24}" y="${y - 10 + i * 12}">${CONDITIONS[k][0][0]}</text>`).join('') : ''}
+        ${shot && !shot.problem ? `<text class="odds" x="${x}" y="${y - 22}">${percent(shot.chance)}</text>` : ''}
+        ${unit?.locks.includes(u.id) && alive(u) ? `<path class="lock" d="M${x - 23} ${y - 13}v-10h10M${x + 23} ${y - 13}v-10h-10M${x - 23} ${y + 7}v10h10M${x + 23} ${y + 7}v10h-10"/>` : ''}</g>`;
     });
     const { cols, rows } = battle.map;
     return `<svg class="map" viewBox="-2 -2 ${W * (cols + 0.5) + 4} ${S * (1.5 * rows + 0.5) + 4}" role="group" aria-label="Hex map">${hexes.join('')}${tokens.join('')}</svg>`;
   }
+
+  const tacticalIndex = (mode) => (String(mode).startsWith('tactical-') ? Number(mode.slice(9)) : null);
 
   // -------------------------------------------------------------- the fight
 
@@ -155,30 +166,46 @@ export function createCombatView(ctx) {
     if (!unit) return '';
     const { battle, mode } = c;
     const player = unit.side === 'player';
-    const modeButton = (value, label, enabled) => `<button data-act="combat-mode" data-id="${value}" data-key="mode-${value}" aria-pressed="${mode === value}" ${enabled ? '' : 'disabled'}>${label}</button>`;
     const left = unit.movement - unit.moved;
-    const wait = unit.overboostRound - battle.round;
-    const moveLabel = !unit.movement ? 'Can\'t move' : unit.attacked && !battle.rules.moveAfterAttack ? 'No move after attacking' : `Move, ${left} left`;
-    const weapons = unit.weapons.map((w, i) => (w.damage.length ? modeButton(i, `${esc(w.name)}${unit.fired[i] >= w.damage.length ? ', fired' : w.damage.length > 1 ? `, ${w.damage.length - unit.fired[i]} left` : ''}`, unit.fired[i] < w.damage.length) : '')).join('');
+    const spent = actionsLeft(unit);
+    const action = (value, label, problem) => `<button data-act="combat-mode" data-id="${value}" data-key="mode-${value}" aria-pressed="${mode === value}" ${problem ? `disabled title="${esc(problem)}"` : ''}>${label}</button>`;
+    const weaponProblem = (w, i) => {
+      if (unit.fired[i] >= w.damage.length) return 'Already used this turn';
+      if (unit.conditions.stunned) return 'Stunned';
+      if (unit.conditions.jammed && !(w.melee && w.type === 'Kinetic')) return 'Jammed';
+      if (unit.fired[i]) return null;
+      return w.charges === 0 ? 'Out of charges' : spent ? null : 'No actions left';
+    };
+    const weapons = unit.weapons.map((w, i) => (w.damage.length ? action(i, `${esc(w.name)}${unit.fired[i] && unit.fired[i] < w.damage.length ? `, ${w.damage.length - unit.fired[i]} left` : ''}${w.charges === null ? '' : `, ${w.charges} of ${w.limited} charges`}`, weaponProblem(w, i)) : '')).join('');
+    const tactical = tacticalProblem(unit);
+    const locks = lockedOn(battle, unit);
+    const lockTargets = canAct && mode === 'lock' ? battle.units.filter((u) => alive(u) && u.side !== unit.side) : [];
     const weapon = canAct && typeof mode === 'number' ? unit.weapons[mode] : null;
     const targets = weapon ? battle.units.filter((u) => alive(u) && u.side !== unit.side)
       .map((u) => ({ u, shot: previewAttack(battle, unit, mode, u, c.adjust) })).sort((a, b) => Boolean(a.shot.problem) - Boolean(b.shot.problem)) : [];
     const stats = [
-      ['Durability', `${unit.durability}/${unit.maxDurability}`], ['Evasion', player ? `${unit.evasion}%` : unit.evasion], ['Movement', unit.movement],
+      ['Durability', `${unit.durability}/${unit.maxDurability}`], ['Evasion', `${unit.evasion}%`], ['Movement', unit.movement],
       ['Armor', unit.armor], ['Heat / Expl. / Elec.', `${unit.heatRes} / ${unit.explosiveRes} / ${unit.electricRes}`], ['Threat', unit.threat ?? 'Not set'],
     ];
     return `<div class="verdict"><h2>${esc(unit.name)}</h2><span>${player ? 'Player' : esc(battle.groups.find((g) => g.id === unit.group).name)}</span></div>
       <dl class="stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
-      ${canAct ? `<div class="chips modes">${modeButton('move', moveLabel, moveOptions(battle, unit).size)}
-        ${unit.overboost ? modeButton('overboost', overboostReady(battle, unit) ? `Overboost ${unit.overboost}` : `Overboost in ${wait} round${wait === 1 ? '' : 's'}`, overboostReady(battle, unit)) : ''}${weapons}</div>` : ''}
-      ${weapon ? `<p class="hint">${weapon.damage.join(' + ')} ${esc(weapon.type)}, ${weapon.melee ? 'melee' : `range ${weapon.range}`}. ${esc(weapon.effect)}</p>
+      ${canAct ? `<p class="actions-left"><b>${spent} of 2 actions left</b></p>
+        <div class="modes"><span class="label">Mobility</span><div class="chips">${action('move', unit.movement ? `Move, ${left} left` : "Can't move", mobilityProblem(unit, 'move'))}
+          ${unit.overboost ? action('overboost', unit.cooldown ? `Overboost, d6 at ${unit.cooldown}` : `Overboost, up to ${unit.overboost + unit.movement}`, mobilityProblem(unit, 'overboost')) : ''}</div>
+        <span class="label">Weapon Systems</span><div class="chips">${weapons || 'None'}</div>
+        <span class="label">Tactical</span><div class="chips">${action('lock', 'Lock On', tactical)}${unit.tactical.map((t, i) => `<button data-act="combat-tactical" data-id="${i}" data-key="mode-tactical-${i}" aria-pressed="${tacticalIndex(mode) === i}" title="${esc(tactical ?? t.text)}" ${tactical || (t.kind === 'disengage' && unit.conditions.immobilized) ? 'disabled' : ''}>${esc(t.name)}</button>`).join('')}</div></div>` : ''}
+      ${locks.length ? `<p class="hint">Locked On to ${esc(locks.map((u) => u.name).join(', '))}. Targeting ${unit.targeting}.</p>` : ''}
+      ${lockTargets.length ? `<p class="hint">Targeting ${unit.targeting}. ${locks.length >= unit.targeting ? 'A new lock replaces the oldest one.' : ''}</p>
+        <ul class="targets">${lockTargets.map((u) => `<li><button data-act="combat-unit" data-id="${u.id}" data-key="target-${u.id}" ${unit.locks.includes(u.id) ? 'disabled' : ''}>${esc(u.name)}</button><small>${unit.locks.includes(u.id) ? 'Locked On' : ''}</small></li>`).join('')}</ul>` : ''}
+      ${weapon ? `<p class="hint">${weapon.damage.join(' + ')} ${esc(weapon.type)}, ${weapon.melee ? 'melee' : `range ${weapon.range}`}${weapon.tags.length ? `, ${esc(weapon.tags.join(', '))}` : ''}. ${esc(weapon.effect)}</p>
         <ul class="targets">${targets.map(({ u, shot }) => `<li><button data-act="combat-unit" data-id="${u.id}" data-key="target-${u.id}" ${shot.problem ? 'disabled' : ''}>${esc(u.name)}</button>
           <small>${shot.problem ? esc(shot.problem) : `${percent(shot.chance)} to hit for ${shot.damage}`}</small></li>`).join('')}</ul>
         <div class="adjust"><span class="label">For the next attack only</span>
           ${[['roll', `d${player ? 20 : 100} roll`], ['damage', 'Damage'], ['range', 'Range']].map(([k, n]) => `<span>${n} ${stepper(`${n} adjustment`, c.adjust[k], 'combat-adjust', k, -Infinity, signed)}</span>`).join('')}</div>` : ''}
       ${unit.notes.length ? `<details data-key="notes-${unit.id}"><summary>Apply by hand: ${unit.notes.length} bonus${unit.notes.length === 1 ? '' : 'es'}</summary><ul>${unit.notes.map((n) => `<li><b>${esc(n.name)}</b><br><small>${esc(n.text)}</small></li>`).join('')}</ul></details>` : ''}
       ${battle.phase === 'deploy' ? '' : `<div class="adjust"><span class="label">GM controls</span><span>Durability ${stepper(`${unit.name} Durability`, unit.durability, 'combat-durability', unit.id, 0)}</span>
-        ${modeButton('place', 'Move anywhere', true)}</div>`}`;
+        ${action('place', 'Move anywhere', null)}${unit.weapons.some((w) => w.limited) ? `<button data-act="combat-resupply" data-key="combat-resupply">Resupply</button>` : ''}
+        <span class="chips">${Object.entries(CONDITIONS).map(([k, [name, text]]) => `<button data-act="combat-condition" data-id="${k}" data-key="condition-${k}" aria-pressed="${Boolean(unit.conditions[k])}" title="${esc(text)}, through its next turn">${name}</button>`).join('')}</span></div>`}`;
   }
 
   function fightView() {
@@ -254,16 +281,23 @@ export function createCombatView(ctx) {
     'combat-hex': (id) => {
       const [q, r] = id.split(',').map(Number);
       const type = c.mode;
+      if (tacticalIndex(type) !== null) return play({ type: 'tactical', unit: c.selected, index: tacticalIndex(type), to: { q, r } });
       if (type === 'place' && c.battle.phase !== 'deploy') c.mode = 'move';
-      play({ type, unit: c.selected, to: { q, r } });
+      return play({ type, unit: c.selected, to: { q, r } });
     },
     'combat-unit': (id) => {
       const unit = findUnit(c.battle, c.selected);
       const target = findUnit(c.battle, id);
       const aiming = typeof c.mode === 'number' && unit?.group === actingGroup(c.battle)?.id;
-      if (aiming && target.side !== unit.side && alive(target)) play({ type: 'attack', unit: unit.id, weapon: c.mode, target: id, adjust: c.adjust });
+      if (c.mode === 'lock' && target.side !== unit.side && alive(target)) play({ type: 'lockOn', unit: unit.id, target: id });
+      else if (aiming && target.side !== unit.side && alive(target)) play({ type: 'attack', unit: unit.id, weapon: c.mode, target: id, adjust: c.adjust });
       else select(id);
     },
+    'combat-tactical': (i) => {
+      if (findUnit(c.battle, c.selected).tactical[i].kind === 'disengage') { c.mode = `tactical-${i}`; ctx.render(); } else play({ type: 'tactical', unit: c.selected, index: Number(i) });
+    },
+    'combat-condition': (condition) => play({ type: 'setCondition', unit: c.selected, condition, on: !findUnit(c.battle, c.selected).conditions[condition] }),
+    'combat-resupply': () => play({ type: 'resupply', unit: c.selected }),
     'combat-adjust': (arg) => { const [k, by] = arg.split(':'); c.adjust[k] += Number(by); ctx.render(); },
     'combat-durability': (arg) => {
       const [unit, by] = arg.split(':');
