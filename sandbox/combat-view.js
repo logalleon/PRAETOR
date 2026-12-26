@@ -3,7 +3,7 @@
 
 import { assemble } from './engine.js';
 import {
-  CONDITIONS, act, actingGroup, actionsLeft, alive, createBattle, disengageOptions, findUnit, lockedOn, missingStats,
+  CONDITIONS, act, actingGroup, actionsLeft, alive, burstTargets, createBattle, disengageOptions, findUnit, lockedOn, missingStats,
   mobilityProblem, pendingOffers, moveOptions, overboostOptions, previewAttack, spreadOptions, tacticalProblem, unitsIn,
 } from './combat.js';
 import { allHexes, fromCell, key, toCell } from './hex.js';
@@ -13,7 +13,7 @@ const signed = (n) => (n > 0 ? `+${n}` : String(n));
 const percent = (x) => `${Math.round(x * 100)}%`;
 const MAPS = { small: ['Small', 11, 9], medium: ['Medium', 15, 11], large: ['Large', 21, 15] };
 const NO_ADJUST = { roll: 0, damage: 0, range: 0 };
-const STORE = 'praetor-combat-4';
+const STORE = 'praetor-combat-5';
 
 /** `ctx` gives the page's current game and builds, and its render and toast. */
 export function createCombatView(ctx) {
@@ -201,10 +201,10 @@ export function createCombatView(ctx) {
       ${locks.length ? `<p class="hint">Locked On to ${esc(locks.map((u) => u.name).join(', '))}. Targeting ${unit.targeting}.</p>` : ''}
       ${lockTargets.length ? `<p class="hint">Targeting ${unit.targeting}. ${locks.length >= unit.targeting ? 'A new lock replaces the oldest one.' : ''}</p>
         <ul class="targets">${lockTargets.map((u) => `<li><button data-act="combat-unit" data-id="${u.id}" data-key="target-${u.id}" ${unit.locks.includes(u.id) ? 'disabled' : ''}>${esc(u.name)}</button><small>${unit.locks.includes(u.id) ? 'Locked On' : ''}</small></li>`).join('')}</ul>` : ''}
-      ${weapon ? `<p class="hint">${weapon.damage.join(' + ')} ${esc(weapon.type)}, ${weapon.melee ? 'melee' : `range ${weapon.range}`}${weapon.spread ? `, Spread ${weapon.spread}` : ''}${weapon.opportunity ? `, Opportunity ${weapon.opportunity}` : ''}${weapon.tags.length ? `, ${esc(weapon.tags.join(', '))}` : ''}. ${esc(weapon.effect)}</p>
+      ${weapon ? `<p class="hint">${weapon.damage.join(' + ')}${weapon.burst ? `/${weapon.falloff}` : ''} ${esc(weapon.type)}, ${weapon.melee ? 'melee' : `range ${weapon.range}`}${weapon.spread ? `, Spread ${weapon.spread}` : ''}${weapon.burst ? `, Burst ${weapon.burst}` : ''}${weapon.opportunity ? `, Opportunity ${weapon.opportunity}` : ''}${weapon.tags.length ? `, ${esc(weapon.tags.join(', '))}` : ''}. ${esc(weapon.effect)}</p>
         ${aims.some((g) => g.length > 1) ? `<ul class="targets">${aims.filter((g) => g.length > 1).map((g) => { const ids = g.map((x) => x.target.id).join(); return `<li><button data-act="combat-spread" data-id="${ids}" data-key="spread-${ids}">Hit ${g.length} at once</button><small>${g.map((x) => `${esc(x.target.name)} ${percent(x.shot.chance)}`).join(', ')}</small></li>`; }).join('')}</ul>` : ''}
         <ul class="targets">${targets.map(({ u, shot }) => `<li><button data-act="combat-unit" data-id="${u.id}" data-key="target-${u.id}" ${shot.problem ? 'disabled' : ''}>${esc(u.name)}</button>
-          <small>${shot.problem ? esc(shot.problem) : `${percent(shot.chance)} to hit for ${shot.damage}${shot.partial ? ', partial cover' : ''}`}</small></li>`).join('')}</ul>
+          <small>${shot.problem ? esc(shot.problem) : `${percent(shot.chance)} to hit for ${shot.damage}${shot.evaded ? `, ${shot.evaded} if evaded` : ''}${shot.partial ? ', partial cover' : ''}${burstTargets(battle, unit, mode, u, c.adjust).map((x) => `<br>Blast: ${esc(x.target.name)}, ${percent(x.shot.chance)} for ${x.shot.damage}${x.shot.evaded ? ` or ${x.shot.evaded}` : ''}`).join('')}`}</small></li>`).join('')}</ul>
         <div class="adjust"><span class="label">For the next attack only</span>
           ${[['roll', `d${player ? 20 : 100} roll`], ['damage', 'Damage'], ['range', 'Range']].map(([k, n]) => `<span>${n} ${stepper(`${n} adjustment`, c.adjust[k], 'combat-adjust', k, -Infinity, signed)}</span>`).join('')}</div>` : ''}
       ${unit.notes.length ? `<details data-key="notes-${unit.id}"><summary>Apply by hand: ${unit.notes.length} bonus${unit.notes.length === 1 ? '' : 'es'}</summary><ul>${unit.notes.map((n) => `<li><b>${esc(n.name)}</b><br><small>${esc(n.text)}</small></li>`).join('')}</ul></details>` : ''}

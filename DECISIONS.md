@@ -77,7 +77,9 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 
 - **Scanning X** is a Head stat. The unit picks up enemies within X hexes, even ones it can't see.
 - **Homing** weapons can fire at any enemy that has been picked up and is in range, seen or not. A unit can pick up an enemy, move toward it, then fire.
-- Homing can't hit an enemy **behind full Cover**.
+- **Full cover** is something like a large wall. It blocks direct shots from every weapon.
+- **Homing** and **Arcing** weapons can still hit behind full cover, unless something like a ceiling is in the way. This replaces the earlier rule that Homing can't.
+- **Railguns** can pierce most full cover, with a damage falloff. They are very high Threat, late-game weapons.
 - **Partial cover** gives +20% Evasion.
 - Enemies have **Scanning 10** unless their stat block says otherwise.
 - **Fliers** can pass over terrain, and melee can't hit them.
@@ -104,6 +106,22 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 > Spread: 2
 > Opportunity: 2
 > Damage: 1d6 Kinetic
+> Threat: 2
+> Price: $3,500
+
+## Burst and explosives
+
+*2026-12-26*
+
+- **Burst N:** also hits everything within N hexes of the target for falloff damage. "Damage 4/2" means 4 on the target hex and 2 around it.
+- **Explosives that are evaded still deal half damage**, rounded down. For 4/2, that is 2/1.
+
+> **Cortez HE Grenade**
+> Range: 4
+> Arcing
+> Limited: 3
+> Damage: 4/2 Explosive
+> Burst: 1
 
 ## Conditions
 
@@ -183,9 +201,9 @@ Each of these is easy to change. They are not Logan's decisions yet.
 
 ### Cover and sight
 
-9. **Full cover** is a whole hex that blocks movement and line of sight. Weapons without Homing need line of sight, so full cover stops them too. *Waiting for Logan to confirm that part.* Units don't block sight, and sight has no range limit.
-10. **"Behind" cover means it is right next to the target**, on the side facing the attacker. Full cover further away only hides the target, and Homing can fly around that.
-11. **Partial cover can be walked through.** It helps a unit standing in it or right behind it, against ranged attacks from both sides, Homing included. It doesn't help against melee.
+9. **Full cover** is a whole hex that blocks movement and line of sight. Units don't block sight, and sight has no range limit.
+10. **Homing flies around full cover, and Arcing goes over it.** A Homing shot needs a path no longer than its range. Both need a target the unit can see or has picked up. There are no ceilings yet.
+11. **Partial cover can be walked through.** It helps a unit standing in it or with it right in front, against every ranged attack, Homing and Arcing included. It doesn't help against melee.
 12. **Units block movement**, friend or foe, for fliers too. Fliers can cross full cover but can't stop on it.
 
 ### Opportunity and Spread
@@ -196,14 +214,21 @@ Each of these is easy to change. They are not Logan's decisions yet.
 16. **Moves take the shortest route**, and the safest of the shortest ones.
 17. **A Spread triangle can point any way**, with its first hex next to the attacker. It never hits the attacker's own side. Cover is checked for each target.
 
+### Explosives
+
+18. **The half-damage rule covers every Explosive weapon**, so it also applies to the Harrier, the Sparrow Micro-Missiles and the Swarm Rack.
+19. **Everyone in a Burst has their own attack roll.** Your own side isn't hurt, and full cover shields units from the blast.
+20. **Resistance comes off after halving.** An evaded explosive can be reduced to 0, but a hit still deals at least 1.
+21. **A Burst weapon has to target an enemy**, not an empty hex.
+
 ### Stats
 
-18. **Enemies have a Targeting value too**, 1 unless their stat block says otherwise. Player Heads have proposed Targeting and Scanning values.
-19. **The Medium Weight Tactical Shotgun has Threat 2 and costs $3,500**, from the price formula. Logan gave neither.
-20. **Every Praetor has an unarmed attack** for 1 kinetic damage at range 1, without Opportunity. Enemies don't have one unless it is listed.
-21. **All melee weapons have Opportunity 1.** The Harrier Homing Launcher is the only player weapon with Homing.
-22. **Four proposed Role bonuses are marked Tactical:** Shared telemetry, Soft jam, Lead the way and Anchor line.
-23. **Damage:** Armor reduces kinetic hits, and each resistance reduces its own type. A hit always deals at least 1.
-24. **Destroyed at 0 Durability.** The fight ends when one side has nobody left.
-25. **Fair on paper** means equal total Threat and a number of units within one of each other. This fits both of Logan's examples for a party of four.
-26. **The Light Mars-Model UCAM is Threat 0**, like the UCAMs in the first example.
+22. **Enemies have a Targeting value too**, 1 unless their stat block says otherwise. Player Heads have proposed Targeting and Scanning values.
+23. **The HE Grenade is a Light weapon with Threat 2 that costs $3,000**, from the price formula. Logan gave none of these.
+24. **Every Praetor has an unarmed attack** for 1 kinetic damage at range 1, without Opportunity. Enemies don't have one unless it is listed.
+25. **All melee weapons have Opportunity 1.** The Harrier Homing Launcher is the only player weapon with Homing.
+26. **Four proposed Role bonuses are marked Tactical:** Shared telemetry, Soft jam, Lead the way and Anchor line.
+27. **Damage:** Armor reduces kinetic hits, and each resistance reduces its own type. A hit always deals at least 1.
+28. **Destroyed at 0 Durability.** The fight ends when one side has nobody left.
+29. **Fair on paper** means equal total Threat and a number of units within one of each other. This fits both of Logan's examples for a party of four.
+30. **The Light Mars-Model UCAM is Threat 0**, like the UCAMs in the first example.

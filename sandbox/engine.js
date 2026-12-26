@@ -206,6 +206,10 @@ export function validateGame(game) {
     if (w.limited !== undefined && w.limited !== null && !(Number.isInteger(w.limited) && w.limited > 0)) errors.push(`${name}: "limited" must be a whole number, 1 or more`);
     if (w.opportunity !== undefined && w.opportunity !== null && ![1, 2].includes(w.opportunity)) errors.push(`${name}: "opportunity" must be 1 or 2`);
     if (w.spread !== undefined && w.spread !== null && !(Number.isInteger(w.spread) && w.spread > 0)) errors.push(`${name}: "spread" must be a whole number, 1 or more`);
+    const has = (v) => v !== undefined && v !== null;
+    if (has(w.burst) && !(Number.isInteger(w.burst) && w.burst > 0)) errors.push(`${name}: "burst" must be a whole number, 1 or more`);
+    if (has(w.falloff) && !(Number.isFinite(w.falloff) && w.falloff >= 0)) errors.push(`${name}: "falloff" must be a number, 0 or more`);
+    if (has(w.burst) !== has(w.falloff)) errors.push(`${name}: "burst" and "falloff" go together`);
     if (w.tags !== undefined && !(Array.isArray(w.tags) && w.tags.every((t) => typeof t === 'string'))) errors.push(`${name}: "tags" must be a list of words`);
   };
   for (const item of [...game.parts, ...game.weapons, ...(game.enemies ?? [])]) {

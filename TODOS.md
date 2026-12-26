@@ -6,9 +6,10 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 
 ### Combat rules
 
-- [ ] **Does full cover block every weapon, or only Homing?** The simulator blocks every weapon.
+- [ ] **Do explosions hurt your own side?** Not for now.
+- [ ] Can a grenade be thrown at an empty hex, to catch several enemies around it? Not for now.
 - [ ] Can fliers pass over other units, or only terrain? Only terrain for now.
-- [ ] Does partial cover help against Homing? It does for now.
+- [ ] Does partial cover help against Homing and Arcing? It does for now.
 - [ ] Is Disrupt only for locks on yourself, or can it protect an ally?
 - [ ] How long do Stunned, Immobilized and Jammed last, and what causes them?
 - [ ] What damage does an unarmed attack do?
@@ -22,7 +23,9 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 - [ ] Confirm the Light Mars-Model UCAM's Threat (0 for now).
 - [ ] React to the two draft enemies: Heavy Vulcan-Model UCAM and Mercury-Model Disruptor UCAM.
 - [ ] React to the proposed Targeting and Scanning values on Heads.
-- [ ] What are the shotgun's Threat and price? Threat 2 and $3,500 for now.
+- [ ] What are the HE Grenade's size, Threat and price? Light, Threat 2 and $3,000 for now.
+- [ ] Railguns: stats, how much damage piercing full cover costs, and which cover stops them.
+- [ ] Should the Swarm Rack use Burst instead of its own text?
 - [ ] Should the Sparrow Micro-Missiles and Swarm Rack be Homing? Only the Harrier is.
 - [ ] Which player weapons should be Limited, and which frames shorten the Overboost cooldown, Disrupt or Resupply? None do yet.
 - [ ] Which player Cores have Electric Resistance, and which weapons deal electric damage? None do yet.
@@ -36,7 +39,9 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 - [x] Both sides controlled by hand
 - [x] Two-action turns, Overboost cooldown, Lock On, Disrupt, Disengage, Limited weapons and conditions
 - [x] Cover, line of sight, Scanning, Homing and Opportunity
-- [x] Partial cover, Flying, Spread and dice damage
+- [x] Partial cover, Flying, Spread, dice damage, Arcing and Burst
+- [ ] Piercing, for railguns
+- [ ] Ceilings, which stop Homing and Arcing
 - [ ] Structured versions of conditional effects, such as "if you haven't moved" or "the target is Jammed". For now you apply them with the attack adjustments and the GM controls.
 - [ ] Enemy logic, once Logan writes the rules for it
 - [ ] More terrain, once its rules are decided

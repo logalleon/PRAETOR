@@ -96,13 +96,13 @@ export function disengageOptions(battle, unit, tactical) {
 /** Full cover blocks the line between two hexes only if it blocks both ways the line can lean. */
 export const canSee = (battle, from, to) => linesBetween(from, to).some((line) => !line.some((h) => battle.map.cover.includes(key(h))));
 
-/** Is full cover right in front of `to`, on the side facing `from`? */
-export const inCover = (battle, from, to) => linesBetween(from, to).every((line) => line.length && battle.map.cover.includes(key(line.at(-1))));
-
 /** Partial cover helps a unit standing in it, or with it right in front on the side facing `from`. */
 export function inPartialCover(battle, from, to) {
   const { cover, partial } = battle.map;
-  return partial.includes(key(to)) || linesBetween(from, to).every((line) => line.length && [...cover, ...partial].includes(key(line.at(-1))));
+  if (partial.includes(key(to))) return true;
+  const inFront = linesBetween(from, to).map((line) => line.length && key(line.at(-1)));
+  // A wall alone gives no bonus: it stops a direct shot, and Homing and Arcing shots get past it.
+  return inFront.some((k) => partial.includes(k)) && inFront.every((k) => partial.includes(k) || cover.includes(k));
 }
 
 /** A unit knows about enemies it can see, and any within its Scanning range. */
@@ -128,6 +128,39 @@ const riskFor = (battle, unit) => (from, to) => new Set(opportunities(battle, un
 export const lockedOn = (battle, unit) => unit.locks.map((id) => findUnit(battle, id)).filter(alive);
 
 /**
+ * The number a target makes you beat, the chance to hit it, and the damage.
+ * `from` is where the shot comes from, and `spec` is the damage before changes.
+ */
+function shotAt(battle, unit, weapon, target, from, spec, { roll: bonus = 0, damage: extra = 0 }) {
+  const player = unit.side === 'player';
+  const sides = player ? 20 : 100;
+  // Accuracy points are 5% each, which is 1 on a d20 or 5 on a d100.
+  const points = unit.accuracy + (unit.locks.includes(target.id) ? battle.rules.lockOnBonus : 0);
+  const accuracy = points * (player ? 1 : 5) + bonus;
+  const partial = !weapon.melee && inPartialCover(battle, from, target.hex);
+  const evasion = target.evasion + (partial ? battle.rules.partialCoverEvasion : 0);
+  const needed = (player ? evasion / 5 : evasion) - accuracy;
+  const change = { extra, resist: target[RESISTS[weapon.type]] ?? 0, explosive: weapon.type === 'Explosive' };
+  const { dice, sides: faces, add } = parseDamage(spec);
+  const span = (hit) => {
+    const [low, high] = [dice, dice * faces].map((n) => damageDone(n + add, change, hit));
+    return low === high ? low : `${low} to ${high}`;
+  };
+  return {
+    sides, accuracy, evasion, partial, needed, spec, change,
+    chance: Math.min(1, Math.max(0, (sides - needed) / sides)),
+    damage: span(true),
+    evaded: span(false),
+  };
+}
+
+/** A hit deals at least 1. Explosives that are evaded still deal half, rounded down. */
+function damageDone(base, { extra, resist, explosive }, hit) {
+  if (hit) return Math.max(1, base + extra - resist);
+  return explosive ? Math.max(0, Math.floor((base + extra) / 2) - resist) : 0;
+}
+
+/**
  * Everything about an attack before the dice: whether it is allowed, the number
  * to beat, the chance to hit, and the damage. `adjust` holds one-off changes to
  * roll, damage and range, for effects the simulator doesn't apply by itself.
@@ -135,26 +168,15 @@ export const lockedOn = (battle, unit) => unit.locks.map((id) => findUnit(battle
  * ignores the turn's actions.
  */
 export function previewAttack(battle, unit, weaponIndex, target, adjust = {}, reaction = false) {
-  const { roll: bonus = 0, damage: extra = 0, range: reach = 0 } = adjust;
   const weapon = unit.weapons[weaponIndex];
-  const player = unit.side === 'player';
-  const sides = player ? 20 : 100;
-  // Accuracy points are 5% each, which is 1 on a d20 or 5 on a d100.
-  const points = unit.accuracy + (unit.locks.includes(target.id) ? battle.rules.lockOnBonus : 0);
-  const accuracy = points * (player ? 1 : 5) + bonus;
-  const partial = !weapon.melee && inPartialCover(battle, unit.hex, target.hex);
-  const evasion = target.evasion + (partial ? battle.rules.partialCoverEvasion : 0);
-  const needed = (player ? evasion / 5 : evasion) - accuracy;
-  const range = weapon.range + reach;
+  const range = weapon.range + (adjust.range ?? 0);
   const homing = weapon.tags.includes('Homing');
-  // A Homing shot flies around cover, so its range is the length of that path.
+  const indirect = homing || weapon.tags.includes('Arcing');
+  // A Homing shot flies around cover, so its range is the length of that path. An Arcing shot goes over.
   const direct = distance(unit.hex, target.hex);
   const away = homing && direct && direct <= range && battle.map.cover.length
     ? reachable(battle.map, unit.hex, range, new Set(battle.map.cover)).get(key(target.hex))?.cost ?? Infinity : direct;
   const spec = weapon.damage[reaction ? 0 : Math.min(unit.fired[weaponIndex], weapon.damage.length - 1)] ?? 0;
-  const { dice, sides: faces, add } = parseDamage(spec);
-  const change = extra - (target[RESISTS[weapon.type]] ?? 0);
-  const [low, high] = [dice, dice * faces].map((n) => Math.max(1, n + add + change));
   let problem = null;
   if (unit.conditions.stunned) problem = `${unit.name} is Stunned`;
   else if (isJammed(unit, weapon)) problem = `${unit.name} is Jammed, so it can only use kinetic melee weapons`;
@@ -165,16 +187,20 @@ export function previewAttack(battle, unit, weaponIndex, target, adjust = {}, re
   else if (target.side === unit.side) problem = `${target.name} is on the same side`;
   else if (!alive(target)) problem = `${target.name} is already destroyed`;
   else if (weapon.melee && target.flying) problem = `${target.name} is flying, out of melee reach`;
-  else if (homing && !detects(battle, unit, target)) problem = `${unit.name} hasn't picked up ${target.name}`;
-  else if (homing && inCover(battle, unit.hex, target.hex)) problem = `${target.name} is behind cover`;
-  else if (!homing && direct <= range && !canSee(battle, unit.hex, target.hex)) problem = `${unit.name} can't see ${target.name}`;
+  else if (indirect && !detects(battle, unit, target)) problem = `${unit.name} hasn't picked up ${target.name}`;
+  else if (!indirect && direct <= range && !canSee(battle, unit.hex, target.hex)) problem = `${unit.name} can't see ${target.name}`;
   else if (away === Infinity) problem = `${weapon.name} can't reach ${target.name} around the cover`;
   else if (away > range) problem = `${target.name} is ${plural(away, 'hex')} away, and ${weapon.name} reaches ${range}`;
-  return {
-    problem, sides, accuracy, evasion, partial, needed, spec, change,
-    chance: Math.min(1, Math.max(0, (sides - needed) / sides)),
-    damage: low === high ? low : `${low} to ${high}`,
-  };
+  return { problem, ...shotAt(battle, unit, weapon, target, unit.hex, spec, adjust) };
+}
+
+/** Everyone else a Burst weapon catches around its target, for its falloff damage: a list of { target, shot }. */
+export function burstTargets(battle, unit, weaponIndex, target, adjust = {}) {
+  const weapon = unit.weapons[weaponIndex];
+  if (!weapon.burst) return [];
+  return battle.units
+    .filter((u) => u.side !== unit.side && u.id !== target.id && alive(u) && distance(u.hex, target.hex) <= weapon.burst && canSee(battle, target.hex, u.hex))
+    .map((u) => ({ target: u, shot: shotAt(battle, unit, weapon, u, target.hex, weapon.falloff, { roll: adjust.roll }) }));
 }
 
 /**
@@ -210,8 +236,9 @@ function makeUnit(stats, extra) {
     locks: [],
     conditions: {},
     tactical: structuredClone(stats.tactical ?? []),
-    weapons: weapons.map(({ name, type, range, melee, damage, effect, tags, limited, opportunity, spread }) => ({
-      name, type, range, melee: Boolean(melee), damage: [...damage], effect: effect ?? '', tags: tags ?? [], opportunity: opportunity ?? null, spread: spread ?? null, limited: limited ?? null, charges: limited ?? null,
+    weapons: weapons.map(({ name, type, range, melee, damage, effect, tags, limited, opportunity, spread, burst, falloff }) => ({
+      name, type, range, melee: Boolean(melee), damage: [...damage], effect: effect ?? '', tags: tags ?? [], opportunity: opportunity ?? null, spread: spread ?? null,
+      burst: burst ?? null, falloff: falloff ?? null, limited: limited ?? null, charges: limited ?? null,
     })),
     ...extra,
     ...freshTurn({ weapons }),
@@ -362,12 +389,13 @@ export function pendingOffers(battle) {
  * Attack with one weapon. A Spread weapon hits everyone in its triangle: one
  * damage roll for all of them, and an attack roll for each. `group` names the
  * enemies to aim at, and otherwise it takes the best aim that includes the target.
+ * A Burst weapon also deals its falloff damage around the target.
  */
 function strike(battle, unit, weaponIndex, target, { adjust, group, reaction = false } = {}) {
   const weapon = unit.weapons[weaponIndex];
   const main = previewAttack(battle, unit, weaponIndex, target, adjust, reaction);
   if (main.problem) throw new Error(main.problem);
-  let targets = [{ target, shot: main }];
+  let targets = [{ target, shot: main }, ...burstTargets(battle, unit, weaponIndex, target, adjust)];
   if (weapon.spread) {
     const aims = spreadOptions(battle, unit, weaponIndex, adjust, reaction).filter((g) => g.some((x) => x.target.id === target.id));
     targets = aims.find((g) => group && g.length === group.length && g.every((x) => group.includes(x.target.id))) ?? aims[0];
@@ -381,14 +409,14 @@ function strike(battle, unit, weaponIndex, target, { adjust, group, reaction = f
   for (const { target: t, shot } of targets) {
     const die = roll(battle, shot.sides);
     const hit = die > shot.needed;
-    const damage = Math.max(1, base + shot.change);
-    if (hit) t.durability = Math.max(0, t.durability - damage);
+    const damage = damageDone(shot.spec === main.spec ? base : shot.spec, shot.change, hit);
+    t.durability = Math.max(0, t.durability - damage);
     const total = shot.accuracy ? `${die} ${shot.accuracy < 0 ? '-' : '+'} ${Math.abs(shot.accuracy)} = ${die + shot.accuracy}` : die;
     const percent = `Evasion ${shot.evasion}%${shot.partial ? ' with partial cover' : ''}`;
     const evasion = unit.side === 'player' ? `${shot.evasion / 5} (${percent})` : percent;
     battle.log.push({
-      kind: hit ? 'hit' : 'miss', side: unit.side,
-      text: `${label} on ${t.name}: d${shot.sides} ${total} against ${evasion}, ${hit ? `hit for ${damage}${alive(t) ? '' : ', destroyed'}` : 'missed'}`,
+      kind: damage ? 'hit' : 'miss', side: unit.side,
+      text: `${label} on ${t.name}: d${shot.sides} ${total} against ${evasion}, ${hit ? `hit for ${damage}` : damage ? `evaded, but takes ${damage}` : 'missed'}${damage && !alive(t) ? ', destroyed' : ''}`,
     });
   }
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { act, actingGroup, alive, createBattle, findUnit, missingStats, moveOptions, pendingOffers, previewAttack, spreadOptions, unitsIn } from '../sandbox/combat.js';
+import { act, actingGroup, alive, burstTargets, createBattle, findUnit, missingStats, moveOptions, pendingOffers, previewAttack, spreadOptions, unitsIn } from '../sandbox/combat.js';
 import { distance, fromCell, key, reachable, toCell, triangles } from '../sandbox/hex.js';
 import { validateGame } from '../sandbox/engine.js';
 
@@ -9,7 +9,7 @@ const game = JSON.parse(await readFile(new URL('../data/game.json', import.meta.
 const builds = JSON.parse(await readFile(new URL('../data/builds.json', import.meta.url), 'utf8'));
 
 // Fixed units, so these tests keep passing while the real data is rebalanced.
-const weapon = (extra) => ({ name: 'Gun', type: 'Kinetic', range: 5, damage: [3], effect: '', tags: [], opportunity: null, spread: null, limited: null, charges: null, ...extra });
+const weapon = (extra) => ({ name: 'Gun', type: 'Kinetic', range: 5, damage: [3], effect: '', tags: [], opportunity: null, spread: null, burst: null, falloff: null, limited: null, charges: null, ...extra });
 const unit = (id, side, hex, extra = {}) => {
   const u = {
     id, name: id, group: id, side, hex, threat: 0, durability: 10, maxDurability: 10, movement: 2, evasion: 0, armor: 0, heatRes: 0,
@@ -149,7 +149,13 @@ test('cover blocks direct fire, movement and sight, but Homing can go around it'
   assert.match(problem(1, { scanning: 4 }), /hasn't picked up/);
   assert.match(problem(1, { weapons: [weapon(), missile({ range: 5 })] }), /reaches 5|around the cover/, 'the detour is longer than the range');
   b.map.cover = [key(at(5, 2))];
-  assert.match(problem(1), /behind cover/);
+  assert.equal(problem(1), null, 'Homing also hits behind full cover');
+  assert.equal(previewAttack(b, b.units[0], 1, b.units[1]).partial, false, 'with no Evasion bonus');
+  b.map.cover = Array.from({ length: 11 }, (_, r) => key(at(5, r)));
+  assert.match(problem(1), /around the cover/, 'but it needs a way around');
+  const arcing = { weapons: [weapon({ range: 5, tags: ['Arcing'] })] };
+  assert.equal(problem(0, arcing), null, 'Arcing goes over');
+  assert.match(problem(0, { ...arcing, scanning: 2 }), /hasn't picked up/);
   b.map.cover = [key(at(2, 2))];
   assert.equal(problem(1), null, 'firing from cover is fine');
   assert.ok(!moveOptions(b, b.units[0]).has(key(at(2, 2))));
@@ -244,6 +250,24 @@ test('Spread hits a triangle with one damage roll and an attack roll each', () =
   }
   assert.deepEqual([...seen].sort(), [1, 2, 3, 4, 5, 6]);
   assert.throws(() => attack(start(1), 0, 'far'), /away/);
+});
+
+test('Burst deals falloff damage around the target, and evaded explosives deal half', () => {
+  const grenade = weapon({ type: 'Explosive', range: 4, damage: [4], burst: 1, falloff: 2, tags: ['Arcing'] });
+  const start = (evasion) => fight([
+    unit('p', 'player', at(1, 1), { weapons: [grenade] }), unit('ally', 'player', at(4, 2)),
+    ...[['e', at(4, 1)], ['f', at(5, 1)], ['g', at(7, 1)]].map(([id, hex]) => unit(id, 'enemy', hex, { group: 'es', evasion })),
+  ]);
+  const lost = (b) => ['e', 'f', 'g', 'ally'].map((id) => 10 - findUnit(b, id).durability);
+  assert.deepEqual(burstTargets(start(0), start(0).units[0], 0, start(0).units[2]).map((x) => x.target.id), ['f']);
+  assert.deepEqual(lost(attack(start(0))), [4, 2, 0, 0], 'all hit');
+  assert.deepEqual(lost(attack(start(500))), [2, 1, 0, 0], 'all evaded');
+  const tough = start(500);
+  for (const u of tough.units) u.explosiveRes = 1;
+  assert.deepEqual(lost(attack(tough)), [1, 0, 0, 0]);
+  const rifle = start(500);
+  rifle.units[0].weapons = [weapon()];
+  assert.deepEqual(lost(attack(rifle)), [0, 0, 0, 0], 'other damage types do nothing when they miss');
 });
 
 test('an enemy without a Scanning value gets the default', () => {

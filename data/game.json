@@ -832,6 +832,27 @@
       "effect": "The target can't Overboost and loses 1 movement on its next turn."
     },
     {
+      "id": "he-grenade",
+      "name": "HE Grenade",
+      "manufacturer": "Cortez United",
+      "size": "Light",
+      "type": "Explosive",
+      "range": 4,
+      "melee": false,
+      "damage": [
+        4
+      ],
+      "falloff": 2,
+      "burst": 1,
+      "limited": 3,
+      "tags": [
+        "Arcing"
+      ],
+      "threat": 2,
+      "price": 3000,
+      "effect": ""
+    },
+    {
       "id": "r-4-service-rifle",
       "name": "R-4 Service Rifle",
       "manufacturer": "Renauld-Montaro",
