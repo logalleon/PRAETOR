@@ -2,6 +2,7 @@ import {
   ROLES, SIZES, PART_TYPES, CONDITION_IDS, DAMAGE_TYPES,
   assemble, findEnemy, parseDamage, findPart, findWeapon, formulaPrice, mountedWeapons, weaponFits, validateGame,
 } from './engine.js';
+import { STYLES } from './enemy-styles.js';
 import { createCombatView } from './combat-view.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -16,7 +17,7 @@ const LABELS = {
   name: 'Name', manufacturer: 'Manufacturer', role: 'Role', capacity: 'Capacity', draw: 'Draw', durability: 'Durability',
   armor: 'Armor', heatRes: 'Heat Res', explosiveRes: 'Expl. Res', electricRes: 'Elec. Res', overboostMax: 'Overboost max', movement: 'Movement',
   evasion: 'Evasion %', slots: 'Slots', threat: 'Threat', price: 'Price $', size: 'Size', type: 'Type', range: 'Range', damage: 'Damage',
-  targeting: 'Targeting', scanning: 'Scanning', opportunity: 'Opportunity', spread: 'Spread', burst: 'Burst', falloff: 'Falloff', minimum: 'Minimum', accuracy: 'Accuracy', inflicts: 'Inflicts', limited: 'Limited', tags: 'Tags',
+  targeting: 'Targeting', scanning: 'Scanning', opportunity: 'Opportunity', spread: 'Spread', burst: 'Burst', falloff: 'Falloff', minimum: 'Minimum', accuracy: 'Accuracy', inflicts: 'Inflicts', style: 'Style', limited: 'Limited', tags: 'Tags',
 };
 const FIELDS = {
   core: ['capacity', 'durability', 'armor', 'heatRes', 'explosiveRes', 'electricRes', 'evasion', 'overboostMax', 'threat', 'price', 'role'],
@@ -24,7 +25,7 @@ const FIELDS = {
   mountpoints: ['draw', 'durability', 'evasion', 'threat', 'price', 'role', 'slots'],
   mobility: ['draw', 'durability', 'movement', 'evasion', 'threat', 'price', 'role'],
   weapon: ['damage', 'falloff', 'burst', 'minimum', 'range', 'accuracy', 'limited', 'spread', 'opportunity', 'threat', 'price', 'size', 'type', 'inflicts', 'tags'],
-  enemy: ['threat', 'durability', 'movement', 'evasion', 'armor', 'heatRes', 'explosiveRes', 'electricRes', 'targeting', 'scanning'],
+  enemy: ['threat', 'durability', 'movement', 'evasion', 'armor', 'heatRes', 'explosiveRes', 'electricRes', 'targeting', 'scanning', 'style'],
   attack: ['name', 'damage', 'range', 'type', 'falloff', 'burst', 'minimum', 'accuracy', 'limited', 'spread', 'opportunity', 'inflicts', 'tags'],
 };
 const typeOf = (item) => item.part ?? 'weapon';
@@ -86,7 +87,7 @@ const KINDS = {
 };
 const KIND_OF = { slots: 'slots', damage: 'damage', role: 'choice', type: 'choice', size: 'choice', name: 'name', manufacturer: 'text', limited: 'cap', opportunity: 'cap', spread: 'cap', burst: 'cap', falloff: 'cap', minimum: 'cap', accuracy: 'cap', evasion: 'cap', inflicts: 'choice', tags: 'tags' };
 // An enemy's numbers can be blank, which means not decided yet.
-const ENEMY_KIND = { name: 'name', manufacturer: 'text', threat: 'signedCap', damage: 'damage', type: 'choice', inflicts: 'choice', tags: 'tags' };
+const ENEMY_KIND = { name: 'name', manufacturer: 'text', threat: 'signedCap', damage: 'damage', type: 'choice', inflicts: 'choice', style: 'choice', tags: 'tags' };
 
 function input(path, kind, label, extra = '') {
   const attrs = `data-path="${esc(path)}" data-kind="${kind}" aria-label="${esc(label)}" ${extra}`;
@@ -98,6 +99,7 @@ function input(path, kind, label, extra = '') {
       role: [['', 'None'], ...ROLES.map((r) => [r, r]), ...(item.part === 'core' ? [['Any', 'Any']] : [])],
       type: [...(path.includes('attacks') ? [] : [['', 'None']]), ...DAMAGE_TYPES.map((t) => [t, t])],
       inflicts: [['', 'None'], ...CONDITION_IDS.map((c) => [c, c[0].toUpperCase() + c.slice(1)])],
+      style: [['', 'Not set'], ...Object.entries(STYLES).map(([k, s]) => [k, s.name])],
       size: (item.size === 'Unique' ? ['Unique'] : SIZES).map((s) => [s, s]),
       threatCapScope: [['mech', 'The whole mech'], ['item', 'Each item']],
     }[field];
@@ -241,7 +243,7 @@ function compareView() {
 const catalogTabs = (type) => `<div class="chips">${Object.entries(TYPE_TABS).map(([k, n]) => `<button data-act="catalog" data-id="${k}" data-key="cat-${k}" aria-pressed="${k === type}">${n}</button>`).join('')}</div>`;
 
 function enemyCatalogView() {
-  const field = (e, path, f, cls = '') => `<label class="${cls}"><span>${f === 'evasion' ? 'Evasion %' : LABELS[f]}</span>${input(`${e.id}/${path}`, ENEMY_KIND[f] ?? 'cap', `${e.name}: ${LABELS[f]}`, ['tags', 'limited', 'spread', 'burst', 'falloff', 'minimum', 'accuracy', 'inflicts', 'opportunity', 'manufacturer'].includes(f) ? '' : `placeholder="${f === 'scanning' ? state.game.rules.combat?.enemyScanning ?? 10 : '?'}"`)}</label>`;
+  const field = (e, path, f, cls = '') => `<label class="${cls}"><span>${f === 'evasion' ? 'Evasion %' : LABELS[f]}</span>${input(`${e.id}/${path}`, ENEMY_KIND[f] ?? 'cap', `${e.name}: ${LABELS[f]}`, ['tags', 'limited', 'spread', 'burst', 'falloff', 'minimum', 'accuracy', 'inflicts', 'style', 'opportunity', 'manufacturer'].includes(f) ? '' : `placeholder="${f === 'scanning' ? state.game.rules.combat?.enemyScanning ?? 10 : '?'}"`)}</label>`;
   return `<div class="head">${catalogTabs('enemy')}<p>Enemy Evasion goes in steps of 5%. Leave a number blank if it isn't decided.</p></div>
     <div class="rules">${(state.game.enemies ?? []).map((e) => `<div class="item">
       <div class="row">${field(e, 'name', 'name', 'wide')}${field(e, 'manufacturer', 'manufacturer')}

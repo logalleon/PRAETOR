@@ -15,7 +15,7 @@ npm test
 - **Loadout:** pick parts and weapons, and change any stat in place. The panel shows cost, Draw, Threat, Overboost, active Role bonuses and why a build isn't legal.
 - **Catalog:** edit every part and weapon in a table. To add one, duplicate the closest match.
 - **Rules:** License caps and prices, the Overboost cap, the starting budget and the price formula.
-- **Combat:** set up players and enemy blocks, then play both sides on a hex map. You can place cover, attacks show their odds before you roll, and every step can be undone. Enemy stats are in the Catalog.
+- **Combat:** set up players and enemy blocks, then play on a hex map, with the enemies automatic or played by hand. You can place cover, attacks show their odds before you roll, and every step can be undone. Enemy stats are in the Catalog.
 - **Saved builds:** the table at the bottom updates with every edit and shows what each number was before.
 
 Stat edits stay on the page until you choose **Save to file**. Saving or deleting a build writes to its file straight away. If you or Claude Code change the files directly, the open page picks it up within a couple of seconds.
@@ -28,6 +28,8 @@ Stat edits stay on the page until you choose **Save to file**. Saving or deletin
 | `data/builds.json` | Saved builds. |
 | `sandbox/engine.js` | The rules, as pure functions. Used by the page, the report and the tests. |
 | `sandbox/combat.js` | The combat rules, as pure functions on a plain JSON battle. |
+| `sandbox/enemy-styles.js` | How each enemy style behaves, as a few numbers. |
+| `sandbox/enemy-logic.js` | Chooses actions for the enemy side. |
 | `sandbox/hex.js` | Hex grid math. |
 | `sandbox/combat-view.js` | The Combat tab. |
 | `sandbox/server.js` | Local server that reads and writes the data files. |
@@ -68,7 +70,7 @@ Enemies are in the `enemies` list. A `null` stat is undecided, and `"draft": tru
 
 ## Combat simulator
 
-A person controls both sides for now. The rules it follows, and the ones it had to assume, are in [DECISIONS.md](DECISIONS.md).
+You control the players. Enemies play by hand, or by themselves with **Automatic enemies** on. While playing by hand, **Play one action** lets the enemy logic take a single step. Undo goes back to your own last choice when enemies are automatic. The rules it follows, and the ones it had to assume, are in [DECISIONS.md](DECISIONS.md).
 
 Conditional effects such as "if you haven't moved" are not applied automatically. The unit panel lists them, and you apply them with the one-off attack adjustments or the GM controls.
 
@@ -80,4 +82,4 @@ Conditional effects such as "if you haven't moved" are not applied automatically
 
 When a move provokes an Opportunity attack, the battle stops with `battle.pending` set. Answer it with an `opportunity` or `pass` action. `pendingOffers(battle)` lists the choices.
 
-Enemy logic can sit on top: read the battle, choose an action, call `act`. The dice are stored in the battle, so the same seed and actions always give the same fight.
+`nextAction(battle)` in `sandbox/enemy-logic.js` gives the enemy side's next action, or `null` when a person has to decide. Each enemy has a `style`, such as `"hunter"`. The dice are stored in the battle, so the same seed and actions always give the same fight.

@@ -6,6 +6,7 @@
 // later the enemy logic, plays by choosing actions.
 
 import { ACTIONS_PER_TURN, assemble, parseDamage } from './engine.js';
+import { STYLES } from './enemy-styles.js';
 import { distance, fromCell, key, linesBetween, onMap, reachable, sameHex, straightLines, triangles } from './hex.js';
 
 export const COMBAT_RULES = { lockOnBonus: 2, unarmedDamage: 1, partialCoverEvasion: 20, enemyScanning: 10, explosionBurst: 1 };
@@ -82,6 +83,12 @@ export function moveOptions(battle, unit) {
   if (mobilityProblem(unit, 'move')) return new Map();
   const { blocked, over } = inTheWay(battle, unit);
   return reachable(battle.map, unit.hex, unit.movement - unit.moved, blocked, riskFor(battle, unit), over);
+}
+
+/** Every hex within `range` steps of a hex, by this unit's rules for what is in the way. */
+export function stepsFrom(battle, unit, hex, range) {
+  const { blocked, over } = inTheWay(battle, unit);
+  return range > 0 ? reachable(battle.map, hex, range, blocked, undefined, over) : new Map();
 }
 
 /** Overboost covers its own distance plus Movement, in one straight line. */
@@ -167,6 +174,19 @@ function damageDone(base, { extra, resist, explosive, minimum }, hit) {
   return explosive ? Math.max(0, Math.floor((base + extra) / 2) - resist) : 0;
 }
 
+/** The average damage a shot from previewAttack deals, over hits and misses, or of a hit alone. */
+export function expectedDamage(shot, hitsOnly = false) {
+  const { dice, sides, add } = parseDamage(shot.spec);
+  let totals = new Map([[add, 1]]);
+  for (let i = 0; i < dice; i++) {
+    const next = new Map();
+    for (const [n, p] of totals) for (let face = 1; face <= sides; face++) next.set(n + face, (next.get(n + face) ?? 0) + p / sides);
+    totals = next;
+  }
+  const average = (hit) => [...totals].reduce((sum, [n, p]) => sum + p * damageDone(n, shot.change, hit), 0);
+  return hitsOnly ? average(true) : shot.chance * average(true) + (1 - shot.chance) * average(false);
+}
+
 /** Why a unit can't use a weapon now, whatever it aims at, or null. */
 function weaponProblem(unit, weaponIndex, reaction = false) {
   const weapon = unit.weapons[weaponIndex];
@@ -186,7 +206,7 @@ function reachProblem(battle, unit, weapon, spot, range) {
   const indirect = homing || weapon.tags.includes('Arcing');
   // A Homing shot flies around cover, so its range is the length of that path. An Arcing shot goes over.
   const direct = distance(unit.hex, spot.hex);
-  const away = homing && direct && direct <= range && battle.map.cover.length
+  const away = homing && direct && direct <= range && !canSee(battle, unit.hex, spot.hex)
     ? reachable(battle.map, unit.hex, range, new Set(battle.map.cover)).get(key(spot.hex))?.cost ?? Infinity : direct;
   if (indirect && !detects(battle, unit, spot)) return `${unit.name} hasn't picked up ${spot.name}`;
   if (!indirect && direct <= range && !canSee(battle, unit.hex, spot.hex)) return `${unit.name} can't see ${spot.name}`;
@@ -273,6 +293,8 @@ function makeUnit(stats, extra) {
     overboostEvery: stats.overboostEvery ?? 3,
     license: stats.licenseLevel ?? stats.license ?? 1,
     unique: Boolean(stats.unique),
+    style: stats.style ?? null, // how the enemy logic plays it
+    post: null, // where it started the fight
     failed: false, // a player's or Unique mech can survive 0 Durability once
     cooldown: 0, // the d6: Overboost is ready again at 0
     targeting: stats.targeting ?? 1,
@@ -603,6 +625,7 @@ const ACTIONS = {
   start(battle) {
     if (battle.phase !== 'deploy') throw new Error('The fight has already started');
     battle.phase = 'fight';
+    for (const u of battle.units) u.post = u.hex;
     battle.round = 1;
     battle.order = rollOrder(battle);
     for (const id of battle.order) {
@@ -705,6 +728,12 @@ const ACTIONS = {
     if (on) unit.conditions[condition] = true;
     else delete unit.conditions[condition];
     battle.log.push({ kind: 'gm', text: `${unit.name} is ${on ? '' : 'no longer '}${CONDITIONS[condition][0]}` });
+  },
+
+  /** GM control: change how the enemy logic plays a unit. */
+  setStyle(battle, { unit: id, style }) {
+    if (!Object.hasOwn(STYLES, style)) throw new Error(`Unknown style: ${style}`);
+    findUnit(battle, id).style = style;
   },
 
   /** GM control: refill a unit's Limited weapons. */

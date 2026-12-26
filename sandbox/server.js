@@ -13,6 +13,8 @@ const PAGES = {
   '/engine.js': ['engine.js', 'text/javascript'],
   '/hex.js': ['hex.js', 'text/javascript'],
   '/combat.js': ['combat.js', 'text/javascript'],
+  '/enemy-styles.js': ['enemy-styles.js', 'text/javascript'],
+  '/enemy-logic.js': ['enemy-logic.js', 'text/javascript'],
   '/combat-view.js': ['combat-view.js', 'text/javascript'],
   '/style.css': ['style.css', 'text/css'],
 };

@@ -190,6 +190,7 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 - Each enemy has a **style**, such as Ravager or Launcher, which tells the enemy logic and a real GM how it behaves.
 - There are at most 6 to 8 styles, and one is always **Unique**: a specific pilot with their own paragraph.
 - A **Ravager** goes for someone in the open instead of a target behind full cover.
+- The simulator can run the enemy side by these styles, and enemies can still be played by hand.
 - The draft is in [ENEMY_STYLES.md](ENEMY_STYLES.md).
 
 ## Enemy Threat
@@ -311,3 +312,11 @@ Each of these is easy to change. They are not Logan's decisions yet.
 30. **The Shield Unit is a Medium item in a weapon slot**, at Threat 0 and $1,500, like the Scutum it replaces. It works while Jammed.
 31. **The Foundry 10 Core has no Armor**, because it isn't a Testudo Core and has no Threat.
 32. **The Light Mars-Model UCAM is Threat 0**, like the UCAMs in the first example.
+
+### Enemy logic
+
+33. **Enemies know where every player is**, and know their Armor, Evasion and Durability. They still need sight or Scanning to attack.
+34. **Each step is chosen fresh.** A unit compares whole turns from every hex it can reach, then takes the first step of the best one. It doesn't plan past the current turn.
+35. **The unit closest to a player goes first** in its block, and the others can act in between.
+36. **Enemies take any Opportunity attack that can do damage.**
+37. **Units without a style play as Ravagers.** A Unique enemy uses the style in its stats.

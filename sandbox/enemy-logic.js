@@ -1,0 +1,210 @@
+// Runs the enemy side. Pure functions: no DOM, no files.
+//
+// nextAction(battle) reads a battle and gives the next action for act(), or null
+// when a person has to decide. It keeps no plan between calls: it looks at the
+// battle fresh each time, so it copes with undo and with GM changes.
+
+import {
+  actingGroup, actionsLeft, alive, burstTargets, canSee, detects, disengageOptions, expectedDamage, findUnit, inPartialCover, mobilityProblem,
+  moveOptions, overboostOptions, pendingOffers, previewAttack, previewBlast, spreadOptions, stepsFrom, tacticalProblem, unitsIn,
+} from './combat.js';
+import { allHexes, distance, key, reachable, sameHex } from './hex.js';
+import { DEFAULT_STYLE, STYLES } from './enemy-styles.js';
+
+/** What every style shares, on the same scale as damage. */
+const DESTROY = 6; // finishing a target off
+const RISK = 3; // each Opportunity attack a move invites
+const STEP = 0.01; // stay put if moving gains nothing
+
+const isFoe = (unit) => (u) => u.side !== unit.side && alive(u);
+const styleOf = (unit) => STYLES[unit.style] ?? STYLES[DEFAULT_STYLE];
+const best = (list, score) => list.reduce((top, x) => { const s = score(x); return top && top.s >= s ? top : { x, s }; }, null)?.x ?? null;
+
+/** Whether the enemy logic has something to do, or a person decides. An Opportunity belongs to the side not moving. */
+export function isEnemyChoice(battle, sides = ['enemy']) {
+  if (battle.phase !== 'fight') return false;
+  if (battle.pending) return sides.includes(findUnit(battle, battle.pending.unit).side === 'player' ? 'enemy' : 'player');
+  return sides.includes(actingGroup(battle).side);
+}
+
+/** The next action, or null if it is a person's choice. `sides` can include 'player', to run a whole fight. */
+export function nextAction(battle, sides = ['enemy']) {
+  if (!isEnemyChoice(battle, sides)) return null;
+  if (battle.pending) return answerOpportunity(battle);
+  const near = (u) => Math.min(...battle.units.filter(isFoe(u)).map((t) => distance(u.hex, t.hex)));
+  // The front goes first, which also clears the way for the rest.
+  for (const unit of unitsIn(battle, actingGroup(battle)).filter(alive).sort((a, b) => near(a) - near(b))) {
+    const action = unitAction(battle, unit);
+    if (action) return action;
+  }
+  return { type: 'endTurn' };
+}
+
+function answerOpportunity(battle) {
+  const mover = findUnit(battle, battle.pending.unit);
+  const worth = (o) => expectedDamage(previewAttack(battle, findUnit(battle, o.unit), o.weapon, mover, {}, true));
+  const offer = best(pendingOffers(battle), worth);
+  return worth(offer) > 0 ? { type: 'opportunity', ...offer } : { type: 'pass' };
+}
+
+// ---------------------------------------------------------------- one unit's turn
+
+/** The battle as it would be with this unit on another hex, its weapons still free to use. */
+function imagine(battle, unit, hex) {
+  const there = { ...unit, hex, used: { ...unit.used, weapons: 0, tactical: null } };
+  return [{ ...battle, units: battle.units.map((u) => (u.id === unit.id ? there : u)) }, there];
+}
+
+/** The player this unit wants most, out of those it can hurt. */
+function chooseFocus(battle, unit, style) {
+  const foes = battle.units.filter(isFoe(unit));
+  const usable = unit.weapons.map((w, i) => [w, i]).filter(([w]) => w.damage.length && !w.lost && w.charges !== 0);
+  const shots = (t) => usable.filter(([w]) => !(w.melee && t.flying)).map(([, i]) => previewAttack(battle, unit, i, t)).filter((s) => expectedDamage(s, true) > 0);
+  const able = foes.filter((t) => shots(t).length);
+  return best(able.length ? able : foes, (t) => style.target({
+    distance: distance(unit.hex, t.hex),
+    fromPost: distance(unit.post ?? unit.hex, t.hex),
+    seen: canSee(battle, unit.hex, t.hex),
+    chance: Math.max(0, ...shots(t).map((s) => s.chance)),
+    locked: unit.locks.includes(t.id),
+    durability: t.durability,
+    threat: t.threat ?? 0,
+    failing: t.failed,
+    alone: Math.min(99, ...foes.filter((u) => u.id !== t.id).map((u) => distance(u.hex, t.hex))),
+  }) - distance(unit.hex, t.hex) / 1000);
+}
+
+/** The best use of each weapon from where a unit stands, best first: [{ action, worth }, ...]. */
+function attacksFrom(battle, unit, style, focus) {
+  const worthOf = (weapon, hits) => hits.reduce((sum, { target, shot }) => {
+    const damage = expectedDamage(shot);
+    const kills = expectedDamage(shot, true) >= target.durability ? shot.chance * DESTROY : 0;
+    const condition = weapon.inflicts && !target.conditions[weapon.inflicts] ? shot.chance * style.condition : 0;
+    // A hit that can't get through Armor is pointless, unless it does something else.
+    return sum + (Math.min(damage, target.durability) + kills + condition) * (target.id === focus.id ? 2 : 1);
+  }, 0);
+
+  return unit.weapons.map((weapon, i) => {
+    if (!weapon.damage.length || weapon.lost) return null;
+    const options = [];
+    const foes = battle.units.filter(isFoe(unit));
+    if (weapon.spread) {
+      for (const hits of spreadOptions(battle, unit, i)) options.push({ hits, aim: { target: hits[0].target.id, group: hits.map((x) => x.target.id) } });
+    } else {
+      for (const target of foes) {
+        const shot = previewAttack(battle, unit, i, target);
+        if (!shot.problem) options.push({ hits: [{ target, shot }, ...burstTargets(battle, unit, i, target)], aim: { target: target.id } });
+      }
+      const nearFoe = (h) => distance(h, unit.hex) <= weapon.range && foes.some((t) => distance(h, t.hex) <= weapon.burst);
+      for (const hex of weapon.burst ? allHexes(battle.map).filter(nearFoe) : []) {
+        const { problem, hits } = previewBlast(battle, unit, i, hex);
+        if (!problem) options.push({ hits, aim: { hex } });
+      }
+    }
+    const safe = options.filter(({ hits }) => hits.every((x) => x.target.side !== unit.side));
+    const pick = best(safe.map((o) => ({ ...o, worth: worthOf(weapon, o.hits) })), (o) => o.worth);
+    const shotsLeft = weapon.damage.length - unit.fired[i];
+    // An attack already begun has been paid for, so it costs no action.
+    return pick?.worth > 0 ? { action: { type: 'attack', unit: unit.id, weapon: i, ...pick.aim }, worth: pick.worth * shotsLeft, free: unit.fired[i] > 0 } : null;
+  }).filter(Boolean).sort((a, b) => b.free - a.free || b.worth - a.worth);
+}
+
+/** A function that scores ending the turn on a hex, by the unit's style. */
+function placeScorer(battle, unit, style, focus) {
+  const foes = battle.units.filter(isFoe(unit));
+  const allies = battle.units.filter((u) => u.side === unit.side && u.id !== unit.id && alive(u));
+  const working = unit.weapons.filter((w) => w.damage.length && !w.lost && w.charges !== 0);
+  // Steps to the focus from everywhere, around full cover. Fliers go straight over.
+  const steps = reachable(battle.map, focus.hex, 99, new Set(unit.flying ? [] : battle.map.cover));
+  const sector = (h) => Math.floor(((Math.atan2((h.r - focus.hex.r) * 1.5, (h.q - focus.hex.q + (h.r - focus.hex.r) / 2) * Math.sqrt(3)) / Math.PI + 1) * 3)) % 6;
+  const seen = new Map();
+  return (h) => {
+    const k = key(h);
+    if (!seen.has(k)) {
+      const toFocus = distance(h, focus.hex);
+      seen.set(k, style.place({
+        walk: sameHex(h, focus.hex) ? 0 : steps.get(k)?.cost ?? toFocus + 50,
+        range: Math.max(1, ...working.map((w) => w.range)),
+        indirect: working.some((w) => w.tags.includes('Homing') || w.tags.includes('Arcing')),
+        nearest: Math.min(...foes.map((t) => distance(h, t.hex))),
+        watchers: foes.filter((t) => canSee(battle, t.hex, h)).length,
+        cover: inPartialCover(battle, focus.hex, h),
+        post: distance(h, unit.post ?? unit.hex),
+        crowd: allies.filter((a) => distance(a.hex, h) === 1).length,
+        sameSide: allies.filter((a) => sector(a.hex) === sector(h)).length,
+        behindAlly: allies.some((a) => distance(a.hex, focus.hex) < toFocus),
+      }));
+    }
+    return seen.get(k);
+  };
+}
+
+/** What one unit should do next, or null when it is done. */
+function unitAction(battle, unit) {
+  const style = styleOf(unit);
+  const left = actionsLeft(unit);
+  const moves = moveOptions(battle, unit);
+  const started = unit.weapons.some((w, i) => unit.fired[i] > 0 && unit.fired[i] < w.damage.length);
+  if (unit.conditions.stunned || (!left && !moves.size && !started)) return null;
+
+  const own = (kind) => unit.tactical.findIndex((t) => t.kind === kind && !tacticalProblem(unit, t));
+  if (style.disrupts && own('disrupt') >= 0 && battle.units.some((u) => isFoe(unit)(u) && u.locks.includes(unit.id))) {
+    return { type: 'tactical', unit: unit.id, index: own('disrupt') };
+  }
+
+  const focus = chooseFocus(battle, unit, style);
+  const place = placeScorer(battle, unit, style, focus);
+  const mustPay = unit.used.mobility ? 0 : 1; // starting a move costs an action
+  const danger = (option) => (style.careless ? 0 : RISK * option.risk) + STEP * option.cost;
+  const canLock = style.lockOn && !tacticalProblem(unit) && unit.targeting && !unit.locks.includes(focus.id);
+
+  /*
+   * Compare whole turns: go to a hex, attack or Lock On from there, then maybe
+   * use the rest of the movement. Then take the first step of the best one.
+   */
+  let top = null;
+  const consider = (worth, action) => { if (!top || worth > top.worth) top = { worth, action }; };
+
+  const turnsFrom = (hex, actions, bonus, first, ends) => {
+    const [there, me] = imagine(battle, unit, hex);
+    const attacks = attacksFrom(there, me, style, focus);
+    const free = attacks.filter((a) => a.free);
+    const paid = attacks.filter((a) => !a.free);
+    const lock = canLock && detects(there, me, focus);
+    for (const { cost, ending, go } of ends) {
+      for (const locks of lock ? [0, 1] : [0]) {
+        const shots = actions - cost - locks;
+        // Moving off with a Tactical action leaves no Tactical action for Lock On.
+        if (shots < 0 || (locks && go?.type === 'tactical')) continue;
+        const used = [...free, ...paid.slice(0, shots)];
+        const worth = bonus + ending + used.reduce((n, a) => n + a.worth, 0) + locks * style.lockOn;
+        consider(worth, first ?? (locks ? { type: 'lockOn', unit: unit.id, target: focus.id } : used[0]?.action ?? go));
+      }
+    }
+  };
+  const stay = (hex) => ({ cost: 0, ending: place(hex), go: null });
+
+  // From where it stands: attack, then stay, move on or Disengage.
+  const moveEnd = best([...moves.values()].map((o) => ({ o, score: place(o.hex) - danger(o) })), (x) => x.score);
+  const ends = [stay(unit.hex)];
+  if (moveEnd) ends.push({ cost: mustPay, ending: moveEnd.score, go: { type: 'move', unit: unit.id, to: moveEnd.o.hex } });
+  const slip = own('disengage');
+  if (slip >= 0) {
+    const out = best([...disengageOptions(battle, unit, unit.tactical[slip]).values()].map((o) => ({ o, score: place(o.hex) - STEP * o.cost })), (x) => x.score);
+    if (out) ends.push({ cost: 1, ending: out.score, go: { type: 'tactical', unit: unit.id, index: slip, to: out.o.hex } });
+  }
+  turnsFrom(unit.hex, left, 0, null, ends);
+
+  // Move first, act there, then use any movement left.
+  for (const o of moves.values()) {
+    const rest = [...stepsFrom(battle, unit, o.hex, unit.movement - unit.moved - o.cost).values()];
+    const after = [stay(o.hex), ...rest.map((e) => ({ cost: 0, ending: place(e.hex) - STEP * (e.cost + 1), go: null }))]; // one move beats two
+    turnsFrom(o.hex, left - mustPay, -danger(o), { type: 'move', unit: unit.id, to: o.hex }, [best(after, (x) => x.ending)]);
+  }
+  if (!mobilityProblem(unit, 'overboost')) {
+    for (const o of overboostOptions(battle, unit).values()) {
+      turnsFrom(o.hex, left - 1, -danger(o), { type: 'overboost', unit: unit.id, to: o.hex }, [stay(o.hex)]);
+    }
+  }
+  return top?.action ?? null;
+}

@@ -6,31 +6,35 @@ import {
   CONDITIONS, act, actingGroup, actionsLeft, alive, burstTargets, createBattle, disengageOptions, findUnit, lockedOn, missingStats,
   mobilityProblem, pendingOffers, moveOptions, overboostOptions, previewAttack, previewBlast, spreadOptions, tacticalProblem, unitsIn,
 } from './combat.js';
+import { isEnemyChoice, nextAction } from './enemy-logic.js';
+import { DEFAULT_STYLE, STYLES } from './enemy-styles.js';
 import { allHexes, fromCell, key, toCell } from './hex.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
 const percent = (x) => `${Math.round(x * 100)}%`;
 const MAPS = { small: ['Small', 11, 9], medium: ['Medium', 15, 11], large: ['Large', 21, 15] };
+const STEP_MS = 450; // the pause between automatic enemy actions
 const NO_ADJUST = { roll: 0, damage: 0, range: 0 };
-const STORE = 'praetor-combat-7';
+const STORE = 'praetor-combat-8';
 
 /** `ctx` gives the page's current game and builds, and its render and toast. */
 export function createCombatView(ctx) {
   const c = {
     setup: null, battle: null, history: [],
+    auto: false, // whether the enemy side plays by itself
     selected: null,
     mode: 'move', // move, overboost, place, cover, lock, tactical-N, or a weapon's index
     adjust: { ...NO_ADJUST },
   };
   try {
     const saved = JSON.parse(localStorage.getItem(STORE));
-    if (saved) Object.assign(c, { setup: saved.setup, battle: saved.battle });
+    if (saved) Object.assign(c, { setup: saved.setup, battle: saved.battle, auto: Boolean(saved.auto) });
     if (c.battle) pickUnit();
   } catch { /* nothing usable was saved */ }
 
   function remember() {
-    try { localStorage.setItem(STORE, JSON.stringify({ setup: c.setup, battle: c.battle })); } catch { /* private browsing */ }
+    try { localStorage.setItem(STORE, JSON.stringify({ setup: c.setup, battle: c.battle, auto: c.auto })); } catch { /* private browsing */ }
   }
 
   function setup() {
@@ -62,9 +66,33 @@ export function createCombatView(ctx) {
     if (action.type === 'attack') c.adjust = { ...NO_ADJUST };
     if (action.type === 'start' || action.type === 'endTurn') { c.selected = null; c.mode = 'move'; }
     if (['lockOn', 'tactical', 'overboost'].includes(action.type)) c.mode = 'move';
-    if (!['setDurability', 'setCondition', 'resupply'].includes(action.type)) pickUnit();
+    if (!['setDurability', 'setCondition', 'setStyle', 'resupply'].includes(action.type)) pickUnit();
     remember();
     ctx.render();
+  }
+
+  // -------------------------------------------------------------- the enemy side
+
+  const enemyChoice = () => Boolean(c.battle) && isEnemyChoice(c.battle);
+
+  /** Play one action for the enemy side, and show the unit that took it. */
+  function enemyStep() {
+    const action = nextAction(c.battle);
+    if (!action) return;
+    if (action.unit) c.selected = action.unit;
+    play(action);
+  }
+
+  /** While the enemy side is automatic, take its next step after a short pause. */
+  let timer = null;
+  function schedule() {
+    clearTimeout(timer);
+    if (!c.auto || !enemyChoice()) return;
+    timer = setTimeout(() => {
+      if (!c.auto || !enemyChoice()) return;
+      if (document.querySelector('svg.map')) enemyStep(); // it waits while another tab is open
+      else schedule();
+    }, STEP_MS);
   }
 
   // -------------------------------------------------------------- setup
@@ -79,7 +107,7 @@ export function createCombatView(ctx) {
     const missing = missingStats(e);
     if (missing.length) return `<span class="over">Needs ${esc(missing.join(', '))}</span>`;
     const attacks = e.attacks.map((a) => `${esc(a.name)} ${a.damage.join(' + ')} ${esc(a.type)}, ${a.melee ? 'melee' : `range ${a.range}`}`).join('; ');
-    return `${e.draft ? 'Draft. ' : ''}${e.unique ? 'Unique. ' : ''}Threat ${e.threat ?? 'not set'}, Durability ${e.durability}, Evasion ${e.evasion}%, Move ${e.movement}${e.flying ? ' Flying' : ''}. ${attacks}`;
+    return `${e.draft ? 'Draft. ' : ''}${e.unique ? 'Unique. ' : ''}${e.style ? `${STYLES[e.style].name}. ` : ''}Threat ${e.threat ?? 'not set'}, Durability ${e.durability}, Evasion ${e.evasion}%, Move ${e.movement}${e.flying ? ' Flying' : ''}. ${attacks}`;
   }
 
   function setupView() {
@@ -215,6 +243,7 @@ export function createCombatView(ctx) {
         <div class="adjust"><span class="label">For the next attack only</span>
           ${[['roll', `d${player ? 20 : 100} roll`], ['damage', 'Damage'], ['range', 'Range']].map(([k, n]) => `<span>${n} ${stepper(`${n} adjustment`, c.adjust[k], 'combat-adjust', k, -Infinity, signed)}</span>`).join('')}</div>` : ''}
       ${unit.notes.length ? `<details data-key="notes-${unit.id}"><summary>Apply by hand: ${unit.notes.length} bonus${unit.notes.length === 1 ? '' : 'es'}</summary><ul>${unit.notes.map((n) => `<li><b>${esc(n.name)}</b><br><small>${esc(n.text)}</small></li>`).join('')}</ul></details>` : ''}
+      ${player ? '' : `<div class="adjust"><label><span class="label">Style, for automatic play</span> <select data-combat="style" data-unit="${unit.id}" data-key="combat-style">${Object.entries(STYLES).map(([k, x]) => `<option value="${k}" ${k === (unit.style ?? DEFAULT_STYLE) ? 'selected' : ''}>${x.name}</option>`).join('')}</select></label></div>`}
       ${battle.phase === 'deploy' ? '' : `<div class="adjust"><span class="label">GM controls</span><span>Durability ${stepper(`${unit.name} Durability`, unit.durability, 'combat-durability', unit.id, 0)}</span>
         ${action('place', 'Move anywhere', null)}${unit.weapons.some((w) => w.limited) ? `<button data-act="combat-resupply" data-key="combat-resupply">Resupply</button>` : ''}
         <span class="chips">${Object.entries(CONDITIONS).map(([k, [name, text]]) => `<button data-act="combat-condition" data-id="${k}" data-key="condition-${k}" aria-pressed="${Boolean(unit.conditions[k])}" title="${esc(text)}, through its next turn">${name}</button>`).join('')}</span></div>`}`;
@@ -238,8 +267,10 @@ export function createCombatView(ctx) {
     const canAct = Boolean(!battle.pending && group && unit && unit.group === group.id && alive(unit));
     const order = battle.order.length ? battle.order.map((id) => battle.groups.find((g) => g.id === id)) : battle.groups;
     const title = { deploy: 'Place units', fight: `Round ${battle.round}: ${esc(group?.name)}`, over: esc({ player: 'The players win', enemy: 'The enemies win' }[battle.winner] ?? 'Nobody is left') }[battle.phase];
-    const help = { deploy: c.mode === 'cover' ? 'Click a hex for full cover, again for partial, and again to clear it.' : 'Choose a unit, then a hex. Roll for turn order when everyone is in place.', fight: battle.pending ? 'Answer the Opportunity attack to carry on.' : c.mode === 'move' && canAct && [...moveOptions(battle, unit).values()].some((o) => o.risk) ? 'Striped hexes risk an Opportunity attack.' : group?.side === 'enemy' ? 'Use this block\'s units in any order.' : '', over: 'Undo to go back a step.' }[battle.phase];
+    const help = { deploy: c.mode === 'cover' ? 'Click a hex for full cover, again for partial, and again to clear it.' : 'Choose a unit, then a hex. Roll for turn order when everyone is in place.', fight: battle.pending ? 'Answer the Opportunity attack to carry on.' : c.mode === 'move' && canAct && [...moveOptions(battle, unit).values()].some((o) => o.risk) ? 'Striped hexes risk an Opportunity attack.' : c.auto && enemyChoice() ? 'The enemies are taking their turn.' : group?.side === 'enemy' ? 'Use this block\'s units in any order.' : '', over: 'Undo to go back a step.' }[battle.phase];
     return `<div class="head"><h2>${title}</h2><p>${help}</p><span class="right row">
+        <button data-act="combat-auto" data-key="combat-auto" aria-pressed="${c.auto}" title="The enemy side plays by itself, following each unit's style">Automatic enemies: ${c.auto ? 'on' : 'off'}</button>
+        ${!c.auto && enemyChoice() ? '<button data-act="combat-enemy-step" data-key="combat-enemy-step" title="Let the enemy logic take one action">Play one action</button>' : ''}
         <button data-act="combat-undo" data-key="combat-undo" ${c.history.length ? '' : 'disabled'}>Undo</button>
         <button data-act="combat-quit" data-key="combat-quit">New fight</button>
         ${battle.phase === 'deploy' ? `<button data-act="combat-mode" data-id="${c.mode === 'cover' ? 'place' : 'cover'}" data-key="combat-cover" aria-pressed="${c.mode === 'cover'}">Edit cover</button><button data-act="combat-scatter" data-key="combat-scatter">Scatter cover</button><button class="primary" data-act="combat-start" data-key="combat-main">Roll turn order</button>` : ''}
@@ -296,7 +327,16 @@ export function createCombatView(ctx) {
       ctx.render();
       ctx.toast('Fight closed', () => { Object.assign(c, before); pickUnit(); remember(); ctx.render(); });
     },
-    'combat-undo': () => { c.battle = c.history.pop(); pickUnit(); remember(); ctx.render(); },
+    'combat-auto': () => { c.auto = !c.auto; remember(); ctx.render(); },
+    'combat-enemy-step': enemyStep,
+    'combat-undo': () => {
+      c.battle = c.history.pop();
+      // With automatic enemies, go back to the last choice a person made.
+      while (c.auto && c.history.length && enemyChoice()) c.battle = c.history.pop();
+      pickUnit();
+      remember();
+      ctx.render();
+    },
     'combat-scatter': () => play({ type: 'scatterCover' }),
     'combat-spread': (ids) => { const group = ids.split(','); play({ type: 'attack', unit: c.selected, weapon: c.mode, target: group[0], group, adjust: c.adjust }); },
     'combat-opportunity': (arg) => { const [unit, weapon] = arg.split(':'); play({ type: 'opportunity', unit, weapon: Number(weapon) }); },
@@ -338,9 +378,10 @@ export function createCombatView(ctx) {
   document.addEventListener('input', ({ target: el }) => {
     if (el.dataset.combat === 'map') c.setup.map = el.value;
     else if (el.dataset.combat === 'block') c.setup.blocks[el.dataset.index].name = el.value.trim() || `Block ${Number(el.dataset.index) + 1}`;
+    else if (el.dataset.combat === 'style') return play({ type: 'setStyle', unit: el.dataset.unit, style: el.value });
     else return;
     remember();
   });
 
-  return { view: () => (c.battle ? fightView() : setupView()), actions };
+  return { view: () => { schedule(); return c.battle ? fightView() : setupView(); }, actions };
 }

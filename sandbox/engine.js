@@ -2,6 +2,8 @@
 // The page, the command-line report and the tests all use it, and a combat
 // simulator can too: assemble() turns a build into a ready-to-field unit.
 
+import { STYLES } from './enemy-styles.js';
+
 export const ROLES = ['Testudo', 'Gladius', 'Velox', 'Corvus'];
 export const SIZES = ['Light', 'Medium', 'Heavy'];
 export const PART_TYPES = ['core', 'head', 'mountpoints', 'mobility'];
@@ -268,6 +270,7 @@ export function validateGame(game) {
       if (!t.name) errors.push(`${e.name}: a tactical action needs a name`);
       checkTactical(t, `${e.name}, ${t.name}`);
     }
+    if (e.style !== undefined && e.style !== null && !Object.hasOwn(STYLES, e.style)) errors.push(`${e.name}: "style" must be one of ${Object.keys(STYLES).join(', ')}`);
     if (e.license !== undefined) needNumbers(e, ['license']);
     if (!Array.isArray(e.attacks)) { errors.push(`${e.name}: needs an "attacks" list`); continue; }
     for (const a of e.attacks) {

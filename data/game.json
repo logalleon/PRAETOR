@@ -1091,7 +1091,8 @@
         }
       ],
       "tactical": [],
-      "note": "Stationary."
+      "note": "Stationary.",
+      "style": "sentinel"
     },
     {
       "id": "ucam",
@@ -1138,7 +1139,8 @@
           "text": "Move 2 without triggering Opportunity weapons."
         }
       ],
-      "note": ""
+      "note": "",
+      "style": "hunter"
     },
     {
       "id": "drone",
@@ -1167,7 +1169,8 @@
         }
       ],
       "tactical": [],
-      "note": ""
+      "note": "",
+      "style": "swarm"
     },
     {
       "id": "ucam-heavy",
@@ -1206,7 +1209,8 @@
       ],
       "tactical": [],
       "note": "",
-      "draft": true
+      "draft": true,
+      "style": "ravager"
     },
     {
       "id": "ucam-disruptor",
@@ -1258,7 +1262,8 @@
         }
       ],
       "note": "",
-      "draft": true
+      "draft": true,
+      "style": "disruptor"
     }
   ]
 }
