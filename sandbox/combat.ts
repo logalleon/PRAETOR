@@ -5,41 +5,58 @@
 // of the battle, which makes a fight repeatable from its seed. A person, or
 // later the enemy logic, plays by choosing actions.
 
-import { ACTIONS_PER_TURN, assemble, parseDamage } from './engine.js';
-import { STYLES } from './enemy-styles.js';
-import { distance, fromCell, key, linesBetween, onMap, reachable, sameHex, straightLines, triangles } from './hex.js';
+import { ACTIONS_PER_TURN, assemble, readDamage } from './engine.ts';
+import { STYLES } from './enemy-styles.ts';
+import { distance, fromCell, key, linesBetween, onMap, reachable, sameHex, straightLines, triangles } from './hex.ts';
+import type {
+  Action, ActionOf, Adjust, Battle, Build, CombatRules, Condition, Damage, DamageType, Enemy, Attack, Game, Group, Hex, Hit, Offer, Preview, ResistStat,
+  Route, Shot, StyleId, Tactical, Unit, UnitTactical, UnitWeapon, Walk,
+} from './types.ts';
 
-export const COMBAT_RULES = { lockOnBonus: 2, unarmedDamage: 1, partialCoverEvasion: 20, enemyScanning: 10, explosionBurst: 1 };
-export const CONDITIONS = {
+export const COMBAT_RULES: CombatRules = { lockOnBonus: 2, unarmedDamage: 1, partialCoverEvasion: 20, enemyScanning: 10, explosionBurst: 1 };
+export const CONDITIONS: Record<Condition, [name: string, effect: string]> = {
   stunned: ['Stunned', 'no actions'],
   immobilized: ['Immobilized', "can't move"],
   jammed: ['Jammed', 'only kinetic melee weapons'],
 };
-const RESISTS = { Kinetic: 'armor', Heat: 'heatRes', Explosive: 'explosiveRes', Electric: 'electricRes' };
+const RESISTS: Record<DamageType, ResistStat> = { Kinetic: 'armor', Heat: 'heatRes', Explosive: 'explosiveRes', Electric: 'electricRes' };
 const STAT_NAMES = {
   durability: 'Durability', movement: 'Movement', evasion: 'Evasion',
   armor: 'Armor', heatRes: 'Heat Res', explosiveRes: 'Explosive Res', electricRes: 'Electric Res',
-};
+} as const;
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 'es'}`;
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 'es'}`;
 
 // ---------------------------------------------------------------- reading a battle
 
-export const findUnit = (battle, id) => battle.units.find((u) => u.id === id);
-export const alive = (unit) => unit.durability > 0;
-export const actingGroup = (battle) => (battle.phase === 'fight' ? battle.groups.find((g) => g.id === battle.order[battle.turn]) : null);
-export const unitsIn = (battle, group) => battle.units.filter((u) => u.group === group.id);
-const others = (battle, unit) => battle.units.filter((u) => alive(u) && u.id !== unit.id).map((u) => key(u.hex));
+export const maybeUnit = (battle: Battle, id: string | null | undefined) => battle.units.find((u) => u.id === id);
+export function findUnit(battle: Battle, id: string) {
+  const unit = maybeUnit(battle, id);
+  if (!unit) throw new Error(`There is no unit "${id}"`);
+  return unit;
+}
+export const alive = (unit: Unit) => unit.durability > 0;
+const currentGroup = (battle: Battle) => {
+  const group = battle.groups.find((g) => g.id === battle.order[battle.turn]);
+  if (!group) throw new Error('The turn order names a group that is not there');
+  return group;
+};
+/** Whose turn it is, or null outside a fight. */
+export const actingGroup = (battle: Battle) => (battle.phase === 'fight' ? currentGroup(battle) : null);
+export const unitsIn = (battle: Battle, group: Group) => battle.units.filter((u) => u.group === group.id);
+const others = (battle: Battle, unit: Unit) => battle.units.filter((u) => alive(u) && u.id !== unit.id).map((u) => key(u.hex));
 /** Hexes a unit can't stand on: full cover, and other units. */
-const occupied = (battle, unit) => new Set([...battle.map.cover, ...others(battle, unit)]);
+const occupied = (battle: Battle, unit: Unit) => new Set([...battle.map.cover, ...others(battle, unit)]);
 /** What gets in a unit's way, as { blocked, over }. Fliers cross terrain, but can't stop on full cover. */
-const inTheWay = (battle, unit) => (unit.flying
+const inTheWay = (battle: Battle, unit: Unit): { blocked: Set<string>; over: Set<string> } => (unit.flying
   ? { blocked: new Set(others(battle, unit)), over: new Set(battle.map.cover) }
   : { blocked: occupied(battle, unit), over: new Set() });
 
+const STATS = Object.keys(STAT_NAMES) as (keyof typeof STAT_NAMES)[];
+
 /** What an enemy still needs before it can fight. Empty when it is ready. Threat may stay undecided. */
-export function missingStats(enemy) {
-  const missing = Object.keys(STAT_NAMES).filter((k) => enemy[k] === null || enemy[k] === undefined).map((k) => STAT_NAMES[k]);
+export function missingStats(enemy: Enemy) {
+  const missing: string[] = STATS.filter((k) => enemy[k] === null || enemy[k] === undefined).map((k) => STAT_NAMES[k]);
   for (const w of enemy.attacks) {
     if (!w.damage.length) missing.push(`${w.name} damage`);
     if (w.range === null) missing.push(`${w.name} range`);
@@ -52,11 +69,11 @@ export function missingStats(enemy) {
  * System action. That comes to two actions, with at most one Mobility and at
  * most one Tactical among them. unit.used counts what has been spent.
  */
-export const actionsLeft = (unit) => (unit.conditions.stunned ? 0
-  : ACTIONS_PER_TURN - Boolean(unit.used.mobility) - Boolean(unit.used.tactical) - unit.used.weapons);
+export const actionsLeft = (unit: Unit) => (unit.conditions.stunned ? 0
+  : ACTIONS_PER_TURN - Number(Boolean(unit.used.mobility)) - Number(Boolean(unit.used.tactical)) - unit.used.weapons);
 
 /** Why a unit can't take a Mobility action now, or null. A move that has started can always be finished. */
-export function mobilityProblem(unit, kind) {
+export function mobilityProblem(unit: Unit, kind: 'move' | 'overboost') {
   const { mobility } = unit.used;
   if (unit.conditions.stunned) return 'Stunned';
   if (unit.conditions.immobilized) return 'Immobilized';
@@ -69,80 +86,80 @@ export function mobilityProblem(unit, kind) {
 }
 
 /** Why a unit can't take a Tactical action now, or null. Name one of its own to check that one too. */
-export function tacticalProblem(unit, tactical) {
+export function tacticalProblem(unit: Unit, tactical?: UnitTactical) {
   if (unit.conditions.stunned) return 'Stunned';
   if (unit.used.tactical) return 'Tactical action already used';
-  const source = unit.weapons[tactical?.weapon];
+  const source = tactical?.weapon === undefined ? null : unit.weapons[tactical.weapon];
   if (source?.lost) return `${source.name} is out of action`;
   if (source?.charges === 0) return `${source.name} is out of charges`;
   return actionsLeft(unit) ? null : 'No actions left';
 }
 
 /** Where a unit can move now: a Map of hex key to { hex, cost }. */
-export function moveOptions(battle, unit) {
+export function moveOptions(battle: Battle, unit: Unit): Map<string, Route> {
   if (mobilityProblem(unit, 'move')) return new Map();
   const { blocked, over } = inTheWay(battle, unit);
   return reachable(battle.map, unit.hex, unit.movement - unit.moved, blocked, riskFor(battle, unit), over);
 }
 
 /** Every hex within `range` steps of a hex, by this unit's rules for what is in the way. */
-export function stepsFrom(battle, unit, hex, range) {
+export function stepsFrom(battle: Battle, unit: Unit, hex: Hex, range: number): Map<string, Route> {
   const { blocked, over } = inTheWay(battle, unit);
   return range > 0 ? reachable(battle.map, hex, range, blocked, undefined, over) : new Map();
 }
 
 /** Overboost covers its own distance plus Movement, in one straight line. */
-export function overboostOptions(battle, unit) {
+export function overboostOptions(battle: Battle, unit: Unit): Map<string, Route> {
   if (mobilityProblem(unit, 'overboost')) return new Map();
   const { blocked, over } = inTheWay(battle, unit);
   return straightLines(battle.map, unit.hex, unit.overboost + unit.movement, blocked, riskFor(battle, unit), over);
 }
 
-export function disengageOptions(battle, unit, tactical) {
-  if (tacticalProblem(unit) || unit.conditions.immobilized) return new Map();
+export function disengageOptions(battle: Battle, unit: Unit, tactical: UnitTactical): Map<string, Route> {
+  if (tactical.kind !== 'disengage' || tacticalProblem(unit) || unit.conditions.immobilized) return new Map();
   const { blocked, over } = inTheWay(battle, unit);
   return reachable(battle.map, unit.hex, tactical.distance, blocked, undefined, over);
 }
 
 /** Full cover blocks the line between two hexes only if it blocks both ways the line can lean. */
-export const canSee = (battle, from, to) => linesBetween(from, to).some((line) => !line.some((h) => battle.map.cover.includes(key(h))));
+export const canSee = (battle: Battle, from: Hex, to: Hex) => linesBetween(from, to).some((line) => !line.some((h) => battle.map.cover.includes(key(h))));
 
 /** Partial cover helps a unit standing in it, or with it right in front on the side facing `from`. */
-export function inPartialCover(battle, from, to) {
+export function inPartialCover(battle: Battle, from: Hex, to: Hex) {
   const { cover, partial } = battle.map;
   if (partial.includes(key(to))) return true;
-  const inFront = linesBetween(from, to).map((line) => line.length && key(line.at(-1)));
+  const inFront = linesBetween(from, to).map((line) => (line.length ? key(line[line.length - 1]) : ''));
   // A wall alone gives no bonus: it stops a direct shot, and Homing and Arcing shots get past it.
   return inFront.some((k) => partial.includes(k)) && inFront.every((k) => partial.includes(k) || cover.includes(k));
 }
 
 /** A unit knows about enemies it can see, and any within its Scanning range. */
-export const detects = (battle, unit, target) => canSee(battle, unit.hex, target.hex) || distance(unit.hex, target.hex) <= unit.scanning;
+export const detects = (battle: Battle, unit: Unit, target: { hex: Hex }) => canSee(battle, unit.hex, target.hex) || distance(unit.hex, target.hex) <= unit.scanning;
 
-const isJammed = (unit, weapon) => Boolean(unit.conditions.jammed) && !(weapon.melee && weapon.type === 'Kinetic');
+const isJammed = (unit: Unit, weapon: UnitWeapon) => Boolean(unit.conditions.jammed) && !(weapon.melee && weapon.type === 'Kinetic');
 
 /**
  * The Opportunity attacks others can make as `mover` steps from one hex to the
  * next: a list of { unit, weapon } with the weapon's index. It takes a step that
  * starts close enough and moves away. Each unit gets one per round.
  */
-export function opportunities(battle, mover, from, to) {
+export function opportunities(battle: Battle, mover: Unit, from: Hex, to: Hex): Offer[] {
   const target = { ...mover, hex: from };
   return battle.units.filter((u) => u.side !== mover.side && alive(u) && u.reacted !== battle.round).flatMap((u) => u.weapons
     .map((w, i) => ({ unit: u.id, weapon: i, w }))
     .filter(({ w, weapon }) => w.opportunity && distance(u.hex, from) <= w.opportunity && distance(u.hex, to) > distance(u.hex, from) && !previewAttack(battle, u, weapon, target, {}, true).problem)
     .map(({ unit, weapon }) => ({ unit, weapon })));
 }
-const riskFor = (battle, unit) => (from, to) => new Set(opportunities(battle, unit, from, to).map((o) => o.unit)).size;
+const riskFor = (battle: Battle, unit: Unit) => (from: Hex, to: Hex) => new Set(opportunities(battle, unit, from, to).map((o) => o.unit)).size;
 
 /** The enemies a unit is Locked On to, oldest first. */
-export const lockedOn = (battle, unit) => unit.locks.map((id) => findUnit(battle, id)).filter(alive);
+export const lockedOn = (battle: Battle, unit: Unit) => unit.locks.map((id) => findUnit(battle, id)).filter(alive);
 
 /**
  * The number a target makes you beat, the chance to hit it, and the damage.
  * `from` is where the shot comes from, and `spec` is the damage before changes.
  */
-function shotAt(battle, unit, weapon, target, from, spec, { roll: bonus = 0, damage: extra = 0 }, minimum = 0) {
+function shotAt(battle: Battle, unit: Unit, weapon: UnitWeapon, target: Unit, from: Hex, spec: Damage, { roll: bonus = 0, damage: extra = 0 }: Adjust, minimum = 0): Shot {
   const player = unit.side === 'player';
   const sides = player ? 20 : 100;
   // Accuracy points are 5% each, which is 1 on a d20 or 5 on a d100.
@@ -151,9 +168,9 @@ function shotAt(battle, unit, weapon, target, from, spec, { roll: bonus = 0, dam
   const partial = !weapon.melee && inPartialCover(battle, from, target.hex);
   const evasion = target.evasion + (partial ? battle.rules.partialCoverEvasion : 0);
   const needed = (player ? evasion / 5 : evasion) - accuracy;
-  const change = { extra, resist: target[RESISTS[weapon.type]] ?? 0, explosive: weapon.type === 'Explosive', minimum };
-  const { dice, sides: faces, add } = parseDamage(spec);
-  const span = (hit) => {
+  const change = { extra, resist: weapon.type ? target[RESISTS[weapon.type]] : 0, explosive: weapon.type === 'Explosive', minimum };
+  const { dice, sides: faces, add } = readDamage(spec);
+  const span = (hit: boolean) => {
     const [low, high] = [dice, dice * faces].map((n) => damageDone(n + add, change, hit));
     return low === high ? low : `${low} to ${high}`;
   };
@@ -169,26 +186,26 @@ function shotAt(battle, unit, weapon, target, from, spec, { roll: bonus = 0, dam
  * Armor and resistances can stop a hit completely, unless the weapon has a
  * Minimum. Explosives that are evaded still deal half, rounded down.
  */
-function damageDone(base, { extra, resist, explosive, minimum }, hit) {
+function damageDone(base: number, { extra, resist, explosive, minimum }: Shot['change'], hit: boolean) {
   if (hit) return Math.max(minimum, base + extra - resist);
   return explosive ? Math.max(0, Math.floor((base + extra) / 2) - resist) : 0;
 }
 
 /** The average damage a shot from previewAttack deals, over hits and misses, or of a hit alone. */
-export function expectedDamage(shot, hitsOnly = false) {
-  const { dice, sides, add } = parseDamage(shot.spec);
+export function expectedDamage(shot: Shot, hitsOnly = false) {
+  const { dice, sides, add } = readDamage(shot.spec);
   let totals = new Map([[add, 1]]);
   for (let i = 0; i < dice; i++) {
-    const next = new Map();
+    const next = new Map<number, number>();
     for (const [n, p] of totals) for (let face = 1; face <= sides; face++) next.set(n + face, (next.get(n + face) ?? 0) + p / sides);
     totals = next;
   }
-  const average = (hit) => [...totals].reduce((sum, [n, p]) => sum + p * damageDone(n, shot.change, hit), 0);
+  const average = (hit: boolean) => [...totals].reduce((sum, [n, p]) => sum + p * damageDone(n, shot.change, hit), 0);
   return hitsOnly ? average(true) : shot.chance * average(true) + (1 - shot.chance) * average(false);
 }
 
 /** Why a unit can't use a weapon now, whatever it aims at, or null. */
-function weaponProblem(unit, weaponIndex, reaction = false) {
+function weaponProblem(unit: Unit, weaponIndex: number, reaction = false) {
   const weapon = unit.weapons[weaponIndex];
   const fired = reaction ? 0 : unit.fired[weaponIndex];
   if (unit.conditions.stunned) return `${unit.name} is Stunned`;
@@ -201,7 +218,7 @@ function weaponProblem(unit, weaponIndex, reaction = false) {
 }
 
 /** Why a weapon can't reach a spot, or null. A spot is a unit, or { hex, name } for an empty hex. */
-function reachProblem(battle, unit, weapon, spot, range) {
+function reachProblem(battle: Battle, unit: Unit, weapon: UnitWeapon, spot: { hex: Hex; name: string }, range: number) {
   const homing = weapon.tags.includes('Homing');
   const indirect = homing || weapon.tags.includes('Arcing');
   // A Homing shot flies around cover, so its range is the length of that path. An Arcing shot goes over.
@@ -221,7 +238,7 @@ function reachProblem(battle, unit, weapon, spot, range) {
  * An Opportunity attack (`reaction`) happens outside the unit's turn, so it
  * ignores the turn's actions.
  */
-export function previewAttack(battle, unit, weaponIndex, target, adjust = {}, reaction = false) {
+export function previewAttack(battle: Battle, unit: Unit, weaponIndex: number, target: Unit, adjust: Adjust = {}, reaction = false): Preview {
   const weapon = unit.weapons[weaponIndex];
   const range = weapon.range + (adjust.range ?? 0);
   const spec = weapon.damage[reaction ? 0 : Math.min(unit.fired[weaponIndex], weapon.damage.length - 1)] ?? 0;
@@ -239,7 +256,7 @@ export function previewAttack(battle, unit, weaponIndex, target, adjust = {}, re
  * Aim a Burst weapon at an empty hex, to catch whoever is around it. `hits`
  * lists them as { target, shot }, all for falloff damage. Homing needs an enemy.
  */
-export function previewBlast(battle, unit, weaponIndex, hex, adjust = {}) {
+export function previewBlast(battle: Battle, unit: Unit, weaponIndex: number, hex: Hex, adjust: Adjust = {}): { problem: string | null; hits: Hit[] } {
   const weapon = unit.weapons[weaponIndex];
   const hexProblem = () => {
     if (!weapon.burst || weapon.tags.includes('Homing')) return `${weapon.name} has to target an enemy`;
@@ -257,23 +274,25 @@ export function previewBlast(battle, unit, weaponIndex, hex, adjust = {}) {
  * damage: a list of { target, shot }. That includes the attacker's own side,
  * and the attacker too if it stands close enough.
  */
-export function burstTargets(battle, unit, weaponIndex, target, adjust = {}) {
+export function burstTargets(battle: Battle, unit: Unit, weaponIndex: number, target: { id: string | null; hex: Hex }, adjust: Adjust = {}): Hit[] {
   const weapon = unit.weapons[weaponIndex];
-  if (!weapon.burst) return [];
+  const { burst, falloff } = weapon;
+  if (!burst) return [];
   return battle.units
-    .filter((u) => u.id !== target.id && alive(u) && distance(u.hex, target.hex) <= weapon.burst && canSee(battle, target.hex, u.hex))
-    .map((u) => ({ target: u, shot: shotAt(battle, unit, weapon, u, target.hex, weapon.falloff, { roll: adjust.roll }) }));
+    .filter((u) => u.id !== target.id && alive(u) && distance(u.hex, target.hex) <= burst && canSee(battle, target.hex, u.hex))
+    .map((u) => ({ target: u, shot: shotAt(battle, unit, weapon, u, target.hex, falloff ?? 0, { roll: adjust.roll }) }));
 }
 
 /**
  * The ways to aim a Spread weapon: a list of [{ target, shot }, ...] groups that
  * one attack can hit, best first. Aims that only hit part of another are left out.
  */
-export function spreadOptions(battle, unit, weaponIndex, adjust = {}, reaction = false) {
+export function spreadOptions(battle: Battle, unit: Unit, weaponIndex: number, adjust: Adjust = {}, reaction = false): Hit[][] {
   const { spread } = unit.weapons[weaponIndex];
+  if (!spread) return [];
   const foes = battle.units.filter((u) => u.side !== unit.side)
     .map((target) => ({ target, shot: previewAttack(battle, unit, weaponIndex, target, adjust, reaction) })).filter((x) => !x.shot.problem);
-  const odds = (group) => group.reduce((n, x) => n + x.shot.chance, 0);
+  const odds = (group: Hit[]) => group.reduce((n, x) => n + x.shot.chance, 0);
   const groups = triangles(unit.hex, spread).map((hexes) => foes.filter((x) => hexes.some((h) => sameHex(h, x.target.hex))))
     .filter((g) => g.length).sort((a, b) => b.length - a.length || odds(b) - odds(a));
   return groups.filter((g, i) => !groups.slice(0, i).some((bigger) => g.every((x) => bigger.includes(x))));
@@ -281,17 +300,36 @@ export function spreadOptions(battle, unit, weaponIndex, adjust = {}, reaction =
 
 // ---------------------------------------------------------------- setting up
 
-function makeUnit(stats, extra) {
-  const weapons = stats.weapons ?? stats.attacks;
-  const pick = ['name', 'threat', 'durability', 'movement', 'evasion', 'armor', 'heatRes', 'explosiveRes', 'electricRes'];
+type StatName = keyof typeof STAT_NAMES;
+/** What a unit is made from: an assembled build, or an enemy whose stats are all decided. */
+interface FieldStats extends Record<StatName, number> {
+  name: string;
+  threat: number | null;
+  weapons: (Attack & { type: DamageType | null; range: number; unarmed?: boolean })[];
+  tactical?: Tactical[];
+  flying?: boolean;
+  accuracy?: number;
+  overboost?: number;
+  overboostEvery?: number;
+  license?: number;
+  unique?: boolean;
+  style?: StyleId | null;
+  patrols?: boolean;
+  targeting?: number | null;
+  scanning?: number | null;
+}
+
+function makeUnit(stats: FieldStats, extra: Pick<Unit, 'id' | 'group' | 'side' | 'notes'>): Unit {
+  const { weapons, name, threat, durability, movement, evasion, armor, heatRes, explosiveRes, electricRes } = stats;
   return {
-    ...Object.fromEntries(pick.map((k) => [k, stats[k]])),
+    name, threat, durability, movement, evasion, armor, heatRes, explosiveRes, electricRes,
+    hex: { q: 0, r: 0 }, // createBattle places it
     maxDurability: stats.durability,
     flying: Boolean(stats.flying), // crosses terrain, and melee can't reach it
     accuracy: stats.accuracy ?? 0,
     overboost: stats.overboost ?? 0,
     overboostEvery: stats.overboostEvery ?? 3,
-    license: stats.licenseLevel ?? stats.license ?? 1,
+    license: stats.license ?? 1,
     unique: Boolean(stats.unique),
     style: stats.style ?? null, // how the enemy logic plays it
     patrols: Boolean(stats.patrols), // a simple machine that doesn't know where the players are
@@ -305,7 +343,7 @@ function makeUnit(stats, extra) {
     locks: [],
     conditions: {},
     // Equipment such as a shield is mounted like a weapon, but used as a Tactical action.
-    tactical: structuredClone([...(stats.tactical ?? []), ...weapons.flatMap((w, i) => (w.tactical ? [{ name: w.name, text: w.effect, ...w.tactical, weapon: i }] : []))]),
+    tactical: structuredClone([...(stats.tactical ?? []), ...weapons.flatMap((w, i) => (w.tactical ? [{ name: w.name, text: w.effect ?? '', ...w.tactical, weapon: i }] : []))]),
     boosts: [], // temporary stats, until the start of its next turn
     weapons: weapons.map(({ name, type, range, melee, damage, effect, tags, limited, opportunity, spread, burst, falloff, minimum, accuracy, inflicts, unarmed }) => ({
       name, type, range, melee: Boolean(melee), damage: [...damage], effect: effect ?? '', tags: tags ?? [], opportunity: opportunity ?? null, spread: spread ?? null,
@@ -316,16 +354,18 @@ function makeUnit(stats, extra) {
     ...freshTurn({ weapons }),
   };
 }
-const freshTurn = (unit) => ({ moved: 0, used: { mobility: null, tactical: null, weapons: 0 }, fired: unit.weapons.map(() => 0) });
+const freshTurn = (unit: { weapons: unknown[] }): Pick<Unit, 'moved' | 'used' | 'fired'> => ({ moved: 0, used: { mobility: null, tactical: null, weapons: 0 }, fired: unit.weapons.map(() => 0) });
+
+export interface BattleSetup { players: Build[]; blocks: { name: string; enemies: string[] }[]; cols?: number; rows?: number; seed?: number }
 
 /**
  * Set up a battle. `players` is a list of builds. `blocks` is a list of
  * { name, enemies: [enemy id, ...] }. Units start on opposite edges and can be
  * placed anywhere until the fight starts.
  */
-export function createBattle(game, { players, blocks, cols = 15, rows = 11, seed = 1 }) {
-  const groups = [];
-  const units = [];
+export function createBattle(game: Game, { players, blocks, cols = 15, rows = 11, seed = 1 }: BattleSetup): Battle {
+  const groups: Group[] = [];
+  const units: Unit[] = [];
   const rules = { ...COMBAT_RULES, ...game.rules.combat };
   const used = blocks.filter((b) => b.enemies.length);
   if (!players.length) throw new Error('Add at least one player');
@@ -336,37 +376,39 @@ export function createBattle(game, { players, blocks, cols = 15, rows = 11, seed
     if (!u.legal) throw new Error(`${u.name} isn't a legal build: ${u.problems[0]}`);
     const group = `player-${groups.length + 1}`;
     // Systems are free actions the simulator can't play out yet, so they stay with the bonuses to apply by hand.
-    const describe = ({ name, text, systems }) => ({ name, text: systems ? `Systems - ${text}` : text });
+    const describe = ({ name, text, systems }: { name: string; text: string; systems?: boolean }) => ({ name, text: systems ? `Systems - ${text}` : text });
     const bonuses = u.bonuses.filter((b) => b.active && !b.effects);
     const notes = [...bonuses.filter((b) => !b.tactical), ...u.traits].map(describe);
-    const unarmed = { name: 'Unarmed', type: 'Kinetic', range: 1, melee: true, damage: [rules.unarmedDamage], unarmed: true };
+    const unarmed: FieldStats['weapons'][number] = { name: 'Unarmed', type: 'Kinetic', range: 1, melee: true, damage: [rules.unarmedDamage], unarmed: true };
     groups.push({ id: group, name: u.name, side: 'player', rolls: [] });
-    units.push(makeUnit({ ...u, weapons: [...u.weapons, unarmed], tactical: bonuses.filter((b) => b.tactical).map(describe) }, { id: group, group, side: 'player', notes }));
+    units.push(makeUnit({ ...u, license: u.licenseLevel, weapons: [...u.weapons, unarmed], tactical: bonuses.filter((b) => b.tactical).map(describe) }, { id: group, group, side: 'player', notes }));
   }
   for (const [i, block] of used.entries()) {
     const group = `block-${i + 1}`;
     groups.push({ id: group, name: block.name, side: 'enemy', rolls: [] });
     for (const id of block.enemies) {
-      const enemy = game.enemies.find((e) => e.id === id);
+      const enemy = game.enemies?.find((e) => e.id === id);
       if (!enemy) throw new Error(`Unknown enemy: ${id}`);
       const missing = missingStats(enemy);
       if (missing.length) throw new Error(`${enemy.name} still needs: ${missing.join(', ')}`);
-      units.push(makeUnit({ ...enemy, scanning: enemy.scanning ?? rules.enemyScanning }, { id: `enemy-${units.length + 1}`, group, side: 'enemy', notes: [] }));
+      const decided = enemy as Enemy & Record<StatName, number>;
+      const weapons = enemy.attacks.map((a) => ({ ...a, range: a.range ?? 0 }));
+      units.push(makeUnit({ ...decided, weapons, scanning: enemy.scanning ?? rules.enemyScanning }, { id: `enemy-${units.length + 1}`, group, side: 'enemy', notes: [] }));
     }
   }
 
   // Number units that share a name, so the log is clear about which one acted.
   const names = units.map((u) => u.name);
-  const seen = {};
+  const seen: Record<string, number> = {};
   for (const u of units) {
     if (names.filter((n) => n === u.name).length === 1) continue;
     seen[u.name] = (seen[u.name] ?? 0) + 1;
     u.name += ` ${seen[u.name]}`;
   }
-  for (const g of groups.filter((x) => x.side === 'player')) g.name = units.find((u) => u.group === g.id).name;
+  for (const g of groups.filter((x) => x.side === 'player')) g.name = units.find((u) => u.group === g.id)?.name ?? g.name;
 
   // Line each side up on its own edge, spread over the rows.
-  const map = { cols, rows, cover: [], partial: [] }; // lists of hex keys: full and partial cover
+  const map: Battle['map'] = { cols, rows, cover: [], partial: [] }; // lists of hex keys: full and partial cover
   for (const side of ['player', 'enemy']) {
     const team = units.filter((u) => u.side === side);
     if (team.length > Math.floor(cols / 3) * rows) throw new Error('The map is too small for this many units');
@@ -387,7 +429,7 @@ export function createBattle(game, { players, blocks, cols = 15, rows = 11, seed
 // ---------------------------------------------------------------- playing
 
 /** Roll one die with the battle's own dice (mulberry32). */
-function roll(battle, sides) {
+function roll(battle: Battle, sides: number) {
   battle.dice = (battle.dice + 0x6d2b79f5) >>> 0;
   let t = battle.dice;
   t = Math.imul(t ^ (t >>> 15), t | 1);
@@ -395,17 +437,18 @@ function roll(battle, sides) {
   return 1 + Math.floor((((t ^ (t >>> 14)) >>> 0) / 2 ** 32) * sides);
 }
 
-function rollOrder(battle) {
-  const tied = (list) => {
+function rollOrder(battle: Battle) {
+  const tied = (list: Group[]): Group[] => {
+    const latest = (g: Group) => g.rolls[g.rolls.length - 1];
     for (const g of list) g.rolls.push(roll(battle, 20));
-    const totals = [...new Set(list.map((g) => g.rolls.at(-1)))].sort((a, b) => b - a);
-    return totals.map((n) => list.filter((g) => g.rolls.at(-1) === n)).flatMap((same) => (same.length > 1 ? tied(same) : same));
+    const totals = [...new Set(list.map(latest))].sort((a, b) => b - a);
+    return totals.map((n) => list.filter((g) => latest(g) === n)).flatMap((same) => (same.length > 1 ? tied(same) : same));
   };
   return tied(battle.groups).map((g) => g.id);
 }
 
-function beginTurn(battle) {
-  const group = actingGroup(battle);
+function beginTurn(battle: Battle) {
+  const group = currentGroup(battle);
   for (const u of unitsIn(battle, group)) {
     for (const { stat, add } of u.boosts) u[stat] -= add;
     u.boosts = [];
@@ -414,16 +457,16 @@ function beginTurn(battle) {
   battle.log.push({ kind: 'turn', side: group.side, text: `Round ${battle.round}: ${group.name}` });
 }
 
-function nextTurn(battle) {
+function nextTurn(battle: Battle) {
   do {
     battle.turn++;
     if (battle.turn === battle.order.length) { battle.turn = 0; battle.round++; }
-  } while (!unitsIn(battle, actingGroup(battle)).some(alive));
+  } while (!unitsIn(battle, currentGroup(battle)).some(alive));
   beginTurn(battle);
 }
 
 /** End the fight when a side is gone, or resume it if the GM brings a unit back. */
-function checkEnd(battle) {
+function checkEnd(battle: Battle) {
   if (battle.phase === 'deploy') return;
   const standing = new Set(battle.units.filter(alive).map((u) => u.side));
   const wasOver = battle.phase === 'over';
@@ -431,7 +474,7 @@ function checkEnd(battle) {
   battle.winner = standing.size === 1 ? [...standing][0] : null;
   if (battle.pending && (battle.phase === 'over' || !alive(findUnit(battle, battle.pending.unit)))) battle.pending = null;
   if (battle.phase === 'over' && !wasOver) {
-    battle.log.push({ kind: 'end', text: { player: 'The players win.', enemy: 'The enemies win.' }[battle.winner] ?? 'Nobody is left standing.' });
+    battle.log.push({ kind: 'end', text: battle.winner ? { player: 'The players win.', enemy: 'The enemies win.' }[battle.winner] : 'Nobody is left standing.' });
   }
 }
 
@@ -439,7 +482,7 @@ function checkEnd(battle) {
  * Walk a unit along a path. If someone can make an Opportunity attack, stop
  * there and leave the rest in battle.pending until they attack or pass.
  */
-function walk(battle, { unit: id, path, verb, passed }) {
+function walk(battle: Battle, { unit: id, path, verb, passed }: Walk) {
   const unit = findUnit(battle, id);
   let steps = 0;
   const left = [...path];
@@ -449,7 +492,7 @@ function walk(battle, { unit: id, path, verb, passed }) {
       battle.pending = { unit: id, path: left, verb, passed };
       break;
     }
-    unit.hex = left.shift();
+    [unit.hex] = left.splice(0, 1);
     if (verb === 'moved') unit.moved++;
     steps++;
     raiseAlarms(battle); // passing through is enough to be noticed
@@ -458,13 +501,15 @@ function walk(battle, { unit: id, path, verb, passed }) {
 }
 
 /** The Opportunity attacks waiting for an answer, as { unit, weapon }. */
-export function pendingOffers(battle) {
+export function pendingOffers(battle: Battle): Offer[] {
   if (!battle.pending) return [];
-  return opportunities(battle, findUnit(battle, battle.pending.unit), findUnit(battle, battle.pending.unit).hex, battle.pending.path[0]).filter((o) => !battle.pending.passed.includes(o.unit));
+  const { unit: id, path, passed } = battle.pending;
+  const mover = findUnit(battle, id);
+  return opportunities(battle, mover, mover.hex, path[0]).filter((o) => !passed.includes(o.unit));
 }
 
 /** A patrolling machine wakes up when a player comes within its Scanning or attacks it, and so does the rest of its block. */
-function raiseAlarms(battle) {
+function raiseAlarms(battle: Battle) {
   if (battle.phase !== 'fight') return;
   for (const group of battle.groups) {
     const asleep = unitsIn(battle, group).filter((u) => alive(u) && !u.alerted);
@@ -477,23 +522,24 @@ function raiseAlarms(battle) {
 }
 
 /** Deal damage. Follow it with settle(), once everyone caught in the same attack has taken theirs. */
-const hurt = (unit, damage) => { unit.durability = Math.max(0, unit.durability - damage); };
+const hurt = (unit: Unit, damage: number) => { unit.durability = Math.max(0, unit.durability - damage); };
 
-const canFail = (unit) => unit.side === 'player' || unit.unique;
+const canFail = (unit: Unit) => unit.side === 'player' || unit.unique;
 
 /**
  * Pick two working weapon systems by dice. Each has a number, in mount order,
  * on the smallest die that fits them all. Roll until two different ones come up.
  */
-function pickLost(battle, unit) {
+function pickLost(battle: Battle, unit: Unit): { lost: UnitWeapon[]; how: string } {
   const working = unit.weapons.filter((w) => w.damage.length && !w.unarmed && !w.lost);
   if (working.length <= 2) return { lost: working, how: '' };
   const sides = [6, 8, 10, 12, 20].find((n) => n >= working.length) ?? working.length;
-  const rolls = [];
-  const lost = new Set();
+  const rolls: number[] = [];
+  const lost = new Set<UnitWeapon>();
   while (lost.size < 2) {
-    rolls.push(roll(battle, sides));
-    if (working[rolls.at(-1) - 1]) lost.add(working[rolls.at(-1) - 1]);
+    const die = roll(battle, sides);
+    rolls.push(die);
+    if (working[die - 1]) lost.add(working[die - 1]);
   }
   return { lost: [...lost], how: ` (d${sides}: ${rolls.join(', ')})` };
 }
@@ -504,10 +550,9 @@ function pickLost(battle, unit) {
  * loses two weapon systems and carries on with License level + 1 Durability.
  * The second time it always explodes, which can bring down others in turn.
  */
-function settle(battle, units) {
+function settle(battle: Battle, units: Unit[]) {
   const queue = units.filter((u) => !alive(u) && canFail(u));
-  while (queue.length) {
-    const unit = queue.shift();
+  for (const unit of queue) { // it grows when an explosion brings down others
     const die = unit.failed ? null : roll(battle, 10);
     if (die !== null && die < 10) {
       const { lost, how } = pickLost(battle, unit);
@@ -533,36 +578,36 @@ function settle(battle, units) {
  * enemies to aim at, and otherwise it takes the best aim that includes the target.
  * A Burst weapon also deals its falloff damage around the target.
  */
-function strike(battle, unit, weaponIndex, target, { adjust, group, reaction = false } = {}) {
+function strike(battle: Battle, unit: Unit, weaponIndex: number, target: Unit, { adjust, group, reaction = false }: { adjust?: Adjust; group?: string[]; reaction?: boolean } = {}) {
   const weapon = unit.weapons[weaponIndex];
   const main = previewAttack(battle, unit, weaponIndex, target, adjust, reaction);
   if (main.problem) throw new Error(main.problem);
-  let targets = [{ target, shot: main }, ...burstTargets(battle, unit, weaponIndex, target, adjust)];
+  let targets: Hit[] = [{ target, shot: main }, ...burstTargets(battle, unit, weaponIndex, target, adjust)];
   if (weapon.spread) {
     const aims = spreadOptions(battle, unit, weaponIndex, adjust, reaction).filter((g) => g.some((x) => x.target.id === target.id));
     targets = aims.find((g) => group && g.length === group.length && g.every((x) => group.includes(x.target.id))) ?? aims[0];
     if (!targets) throw new Error(`${target.name} isn't in the spread`);
   }
-  const { dice, sides, add } = parseDamage(main.spec);
+  const { dice, sides, add } = readDamage(main.spec);
   const rolls = Array.from({ length: dice }, () => roll(battle, sides));
   const base = rolls.reduce((x, y) => x + y, add);
   const label = `${reaction ? 'Opportunity: ' : ''}${unit.name} used ${weapon.name}`;
   if (dice) battle.log.push({ kind: 'roll', side: unit.side, text: `${label} and rolled ${base} for damage (${main.spec})` });
-  resolve(battle, unit, weapon, targets, label, (shot) => (shot.spec === main.spec ? base : shot.spec));
+  resolve(battle, unit, weapon, targets, label, (shot) => (shot.spec === main.spec ? base : weapon.falloff ?? 0));
 }
 
 /** Throw a Burst weapon at an empty hex. */
-function blast(battle, unit, weaponIndex, hex, adjust) {
+function blast(battle: Battle, unit: Unit, weaponIndex: number, hex: Hex, adjust?: Adjust) {
   const weapon = unit.weapons[weaponIndex];
   const { problem, hits } = previewBlast(battle, unit, weaponIndex, hex, adjust);
   if (problem) throw new Error(problem);
   const label = `${unit.name} used ${weapon.name}`;
   battle.log.push({ kind: 'roll', side: unit.side, text: `${label} on an empty hex${hits.length ? '' : ' and caught nobody'}` });
-  resolve(battle, unit, weapon, hits, label, (shot) => shot.spec);
+  resolve(battle, unit, weapon, hits, label, () => weapon.falloff ?? 0);
 }
 
 /** Roll to hit each target, then deal the damage, conditions and anything that follows from them. */
-function resolve(battle, unit, weapon, targets, label, damageOf) {
+function resolve(battle: Battle, unit: Unit, weapon: UnitWeapon, targets: Hit[], label: string, damageOf: (shot: Shot) => number) {
   for (const { target: t, shot } of targets) {
     t.attacked = true;
     const die = roll(battle, shot.sides);
@@ -576,13 +621,13 @@ function resolve(battle, unit, weapon, targets, label, damageOf) {
     const evasion = unit.side === 'player' ? `${shot.evasion / 5} (${percent})` : percent;
     battle.log.push({
       kind: damage ? 'hit' : 'miss', side: unit.side,
-      text: `${label} on ${t.name}: d${shot.sides} ${total} against ${evasion}, ${hit && !damage ? `hit, but its ${STAT_NAMES[RESISTS[weapon.type]]} stopped all the damage` : hit ? `hit for ${damage}` : damage ? `evaded, but takes ${damage}` : 'missed'}${damage && !alive(t) ? (canFail(t) ? ', down to 0' : ', destroyed') : ''}${inflicts ? `, ${CONDITIONS[inflicts][0]}` : ''}`,
+      text: `${label} on ${t.name}: d${shot.sides} ${total} against ${evasion}, ${hit && !damage ? `hit, but its ${weapon.type ? STAT_NAMES[RESISTS[weapon.type]] : 'armor'} stopped all the damage` : hit ? `hit for ${damage}` : damage ? `evaded, but takes ${damage}` : 'missed'}${damage && !alive(t) ? (canFail(t) ? ', down to 0' : ', destroyed') : ''}${inflicts ? `, ${CONDITIONS[inflicts][0]}` : ''}`,
     });
   }
   settle(battle, targets.map((x) => x.target));
 }
 
-const ACTIONS = {
+const ACTIONS: { [T in Action['type']]: (battle: Battle, action: ActionOf<T>) => void } = {
   /** While placing units: change a hex from open to full cover, to partial cover, and back. */
   cover(battle, { hex }) {
     if (battle.phase !== 'deploy') throw new Error('Place cover before the fight starts');
@@ -601,7 +646,7 @@ const ACTIONS = {
   scatterCover(battle) {
     if (battle.phase !== 'deploy') throw new Error('Place cover before the fight starts');
     const { cols, rows } = battle.map;
-    const cover = new Set();
+    const cover = new Set<string>();
     for (let i = 0; i < Math.round((cols * rows) / 12); i++) {
       const hex = fromCell(2 + roll(battle, cols - 4) - 1, roll(battle, rows) - 1);
       if (!battle.units.some((u) => sameHex(u.hex, hex))) cover.add(key(hex));
@@ -614,7 +659,7 @@ const ACTIONS = {
   /** Answer an Opportunity: attack the moving unit. */
   opportunity(battle, { unit: id, weapon }) {
     const { pending } = battle;
-    if (!pendingOffers(battle).some((o) => o.unit === id && o.weapon === weapon)) throw new Error("That unit can't make an Opportunity attack now");
+    if (!pending || !pendingOffers(battle).some((o) => o.unit === id && o.weapon === weapon)) throw new Error("That unit can't make an Opportunity attack now");
     const unit = findUnit(battle, id);
     const target = findUnit(battle, pending.unit);
     strike(battle, unit, weapon, target, { reaction: true });
@@ -646,7 +691,7 @@ const ACTIONS = {
     battle.round = 1;
     battle.order = rollOrder(battle);
     for (const id of battle.order) {
-      const g = battle.groups.find((x) => x.id === id);
+      const g = battle.groups.find((x) => x.id === id) as Group;
       battle.log.push({ kind: 'roll', side: g.side, text: `${g.name} rolled ${g.rolls.join(', then ')} for turn order` });
     }
     beginTurn(battle);
@@ -672,7 +717,7 @@ const ACTIONS = {
   /** Tactical: Lock On to an enemy. Over the Targeting limit, the oldest lock is dropped. */
   lockOn(battle, { unit: id, target: targetId }) {
     const unit = ready(battle, id);
-    const target = findUnit(battle, targetId);
+    const target = maybeUnit(battle, targetId);
     const problem = tacticalProblem(unit);
     if (problem) throw new Error(problem);
     if (!target || !alive(target) || target.side === unit.side) throw new Error('Choose an enemy to Lock On to');
@@ -707,7 +752,7 @@ const ACTIONS = {
       unit.boosts.push({ stat: tactical.stat, add: tactical.add });
       result += ` and gained ${tactical.add} ${STAT_NAMES[tactical.stat]} until its next turn`;
     }
-    const source = unit.weapons[tactical.weapon];
+    const source = tactical.weapon === undefined ? null : unit.weapons[tactical.weapon];
     if (source?.charges) source.charges--;
     unit.used.tactical = tactical.name;
     battle.log.push({ kind: 'tactical', side: unit.side, text: result });
@@ -716,10 +761,11 @@ const ACTIONS = {
   /** Attack an enemy, or give a `hex` instead of a `target` to throw a Burst weapon at an empty one. */
   attack(battle, { unit: id, weapon, target: targetId, hex, adjust, group }) {
     const unit = ready(battle, id);
-    const target = findUnit(battle, targetId);
-    if (!unit.weapons[weapon] || !(target || hex)) throw new Error('Choose a weapon and a target');
+    const target = maybeUnit(battle, targetId);
+    if (!unit.weapons[weapon]) throw new Error('Choose a weapon and a target');
     if (target) strike(battle, unit, weapon, target, { adjust, group });
-    else blast(battle, unit, weapon, hex, adjust);
+    else if (hex) blast(battle, unit, weapon, hex, adjust);
+    else throw new Error('Choose a weapon and a target');
     const used = unit.weapons[weapon];
     if (unit.fired[weapon] === 0) { // a weapon's extra attacks are part of the same action
       unit.used.weapons++;
@@ -763,13 +809,13 @@ const ACTIONS = {
   endTurn(battle) {
     if (battle.phase !== 'fight') throw new Error('No turn to end');
     if (battle.pending) throw new Error('Answer the Opportunity attack first');
-    for (const u of unitsIn(battle, actingGroup(battle))) u.conditions = {}; // they last through the unit's next turn
+    for (const u of unitsIn(battle, currentGroup(battle))) u.conditions = {}; // they last through the unit's next turn
     nextTurn(battle);
   },
 };
 
-function ready(battle, id) {
-  const unit = findUnit(battle, id);
+function ready(battle: Battle, id: string) {
+  const unit = maybeUnit(battle, id);
   if (battle.pending) throw new Error('Answer the Opportunity attack first');
   if (!unit || unit.group !== actingGroup(battle)?.id) throw new Error(`It isn't ${unit?.name ?? 'that unit'}'s turn`);
   if (!alive(unit)) throw new Error(`${unit.name} is destroyed`);
@@ -777,8 +823,9 @@ function ready(battle, id) {
 }
 
 /** Take one action. Returns the new battle, or throws an Error that says why it isn't allowed. */
-export function act(battle, action) {
-  const run = Object.hasOwn(ACTIONS, action.type) ? ACTIONS[action.type] : null;
+export function act(battle: Battle, action: Action): Battle {
+  // The table pairs each handler with its own action, which TypeScript can't follow through a lookup.
+  const run = Object.hasOwn(ACTIONS, action.type) ? ACTIONS[action.type] as (battle: Battle, action: Action) => void : null;
   if (!run) throw new Error(`Unknown action: ${action.type}`);
   const next = structuredClone(battle);
   run(next, action);

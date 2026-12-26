@@ -126,6 +126,7 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 - **Railguns** can pierce most full cover, with a damage falloff. They are very high Threat, late-game weapons.
 - **Partial cover** gives +20% Evasion.
 - Enemies have **Scanning 10** unless their stat block says otherwise.
+- **Drones and turrets see less far:** 1 or 2 hexes beyond their weapon's range. The simulator uses 1, so the drone has Scanning 6 and the cannon 9.
 - **Fliers** can pass over terrain, and melee can't hit them.
 - Homing can be fired **from Cover**, as long as the path the shot flies isn't longer than its range.
 
@@ -250,7 +251,7 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 
 *2026-12-26*
 
-- **TypeScript** should be used going forward to define properties such as the kinds of bonus. The existing code hasn't been converted.
+- The code is **TypeScript**, built with **Vite**. Types should define properties such as the kinds of bonus.
 
 ## Prices
 

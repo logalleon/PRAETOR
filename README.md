@@ -4,13 +4,16 @@ A mech tabletop RPG with a Roman flavor. This repo holds the game's data and a s
 
 ## Run the sandbox
 
-You need [Node.js](https://nodejs.org) 20 or newer. There is nothing to install.
+You need [Node.js](https://nodejs.org) 22.18 or newer.
 
 ```
+npm install      # once, and again when package.json changes
 npm start        # then open http://localhost:4747
 npm run report   # print every saved build in the terminal
-npm test
+npm test         # check the types and run the tests
 ```
+
+`npm run build` makes a production copy in `dist`, and `npm run preview` serves it. To try things without touching the real data, copy the `data` folder and set `PRAETOR_DATA` to the copy's path before `npm start`.
 
 - **Loadout:** pick parts and weapons, and change any stat in place. The panel shows cost, Draw, Threat, Overboost, active Role bonuses and why a build isn't legal.
 - **Catalog:** edit every part and weapon in a table. To add one, duplicate the closest match.
@@ -26,14 +29,15 @@ Stat edits stay on the page until you choose **Save to file**. Saving or deletin
 |---|---|
 | `data/game.json` | Every part, weapon, enemy and rule number. The one file to balance. |
 | `data/builds.json` | Saved builds. |
-| `sandbox/engine.js` | The rules, as pure functions. Used by the page, the report and the tests. |
-| `sandbox/combat.js` | The combat rules, as pure functions on a plain JSON battle. |
-| `sandbox/enemy-styles.js` | How each enemy style behaves, as a few numbers. |
-| `sandbox/enemy-logic.js` | Chooses actions for the enemy side. |
-| `sandbox/hex.js` | Hex grid math. |
-| `sandbox/combat-view.js` | The Combat tab. |
-| `sandbox/server.js` | Local server that reads and writes the data files. |
-| `sandbox/app.js` | The rest of the page. |
+| `sandbox/engine.ts` | The rules, as pure functions. Used by the page, the report and the tests. |
+| `sandbox/combat.ts` | The combat rules, as pure functions on a plain JSON battle. |
+| `sandbox/enemy-styles.ts` | How each enemy style behaves, as a few numbers. |
+| `sandbox/enemy-logic.ts` | Chooses actions for the enemy side. |
+| `sandbox/hex.ts` | Hex grid math. |
+| `sandbox/combat-view.ts` | The Combat tab. |
+| `sandbox/data-api.ts` | The part of the Vite server that reads and writes the data files. |
+| `sandbox/types.ts` | The types of the game data and of a battle. |
+| `sandbox/app.ts` | The rest of the page. |
 | `DECISIONS.md` | What is settled, and what the simulator assumes. |
 | `ENEMY_STYLES.md` | How each kind of enemy behaves. |
 | `TODOS.md` | Open questions and work to do. |
@@ -82,4 +86,4 @@ Conditional effects such as "if you haven't moved" are not applied automatically
 
 When a move provokes an Opportunity attack, the battle stops with `battle.pending` set. Answer it with an `opportunity` or `pass` action. `pendingOffers(battle)` lists the choices.
 
-`nextAction(battle)` in `sandbox/enemy-logic.js` gives the enemy side's next action, or `null` when a person has to decide. Each enemy has a `style`, such as `"hunter"`. `"patrols": true` keeps it on patrol until a player comes within its Scanning or attacks it. The dice are stored in the battle, so the same seed and actions always give the same fight.
+`nextAction(battle)` in `sandbox/enemy-logic.ts` gives the enemy side's next action, or `null` when a person has to decide. Each enemy has a `style`, such as `"hunter"`. `"patrols": true` keeps it on patrol until a player comes within its Scanning or attacks it. The dice are stored in the battle, so the same seed and actions always give the same fight.

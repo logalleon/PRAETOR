@@ -1078,7 +1078,7 @@
       "explosiveRes": 0,
       "electricRes": 0,
       "targeting": 1,
-      "scanning": null,
+      "scanning": 9,
       "attacks": [
         {
           "name": "Kinetic Rounds",
@@ -1157,7 +1157,7 @@
       "explosiveRes": 0,
       "electricRes": 0,
       "targeting": 1,
-      "scanning": null,
+      "scanning": 6,
       "attacks": [
         {
           "name": "Light Machine Gun",

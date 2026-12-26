@@ -49,7 +49,7 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 - [ ] Piercing, for railguns
 - [ ] Ceilings, which stop Homing and Arcing
 - [ ] Design types for bonuses, in TypeScript, then play out **Systems** actions in the simulator
-- [ ] Decide whether to convert the existing code to TypeScript. It has no build step today.
+- [x] Convert the code to TypeScript, with Vite
 - [ ] Structured versions of conditional effects, such as "if you haven't moved" or "the target is Jammed". For now you apply them with the attack adjustments and the GM controls.
 - [x] Enemy logic that follows ENEMY_STYLES.md
 - [ ] Stealth missions, much later

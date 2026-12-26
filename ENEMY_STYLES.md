@@ -4,7 +4,7 @@
 
 A style says how an enemy behaves. A GM can use it as a quick guide, and the simulator's enemy logic will follow it. An enemy has one style, separate from its stats, so the same UCAM can be a Ravager in one fight and a Hunter in the next.
 
-The simulator's side of each style is a few numbers in [sandbox/enemy-styles.js](sandbox/enemy-styles.js). Editing this file alone doesn't change how the enemies play, so change both together.
+The simulator's side of each style is a few numbers in [sandbox/enemy-styles.ts](sandbox/enemy-styles.ts). Editing this file alone doesn't change how the enemies play, so change both together.
 
 ## Every style
 

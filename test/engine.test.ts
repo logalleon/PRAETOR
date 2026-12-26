@@ -1,12 +1,13 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { assemble, averageDamage, parseDamage, threatPremium, formulaPrice, validateGame, validateBuilds, weaponFits } from '../sandbox/engine.js';
+import { assemble, averageDamage, parseDamage, threatPremium, formulaPrice, validateGame, validateBuilds, weaponFits } from '../sandbox/engine.ts';
+import type { Build, Game, Part, PartType, Slot, Weapon } from '../sandbox/types.ts';
 
 // A small fixed ruleset, so these tests keep passing while the real data is rebalanced.
-const part = (id, type, extra) => ({ id, name: id, part: type, role: null, durability: 2, threat: 0, price: 1000, traits: [], bonuses: [], ...extra });
-const weapon = (id, size, extra) => ({ id, name: id, size, type: 'Kinetic', range: 3, damage: [2], threat: 0, price: 500, effect: '', ...extra });
-const makeGame = () => ({
+const part = (id: string, type: PartType, extra: object) => ({ id, name: id, part: type, role: null, durability: 2, threat: 0, price: 1000, traits: [], bonuses: [], ...extra }) as unknown as Part;
+const weapon = (id: string, size: Slot, extra: Partial<Weapon> = {}): Weapon => ({ id, name: id, size, type: 'Kinetic', range: 3, damage: [2], threat: 0, price: 500, effect: '', ...extra });
+const makeGame = (): Game => ({
   rules: {
     startingBudget: 20000, overboostCap: 4, coreCountsAs: 2, threatCapScope: 'mech',
     licenses: [{ name: 'I', price: 0, threatCap: 6 }, { name: 'V', price: 1, threatCap: null }],
@@ -32,7 +33,7 @@ const makeGame = () => ({
     weapon('shield', 'Medium', { type: null, damage: [], effects: [{ stat: 'armor', add: 1 }] }),
   ],
 });
-const build = (extra = {}, parts = {}) => ({
+const build = (extra: Partial<Build> = {}, parts: Build['parts'] = {}): Build => ({
   id: 'b', name: 'b', license: 'I', budget: null, coreRole: null, weapons: ['smg', 'smg'], ...extra,
   parts: { core: 'core', head: 'head', mountpoints: 'arms', mobility: 'legs', ...parts },
 });
@@ -75,7 +76,7 @@ test('Overboost stops at the Core maximum and at the overall cap', () => {
 });
 
 test('illegal builds say why', () => {
-  const over = (b, g = makeGame()) => assemble(g, b).problems.join(' | ');
+  const over = (b: Build, g = makeGame()) => assemble(g, b).problems.join(' | ');
   assert.match(over(build({}, { mountpoints: 'big-arms' })), /Draw 8 is over Capacity 6/);
   assert.match(over(build({ weapons: ['railgun', null] })), /doesn't fit Medium slot 1/);
   assert.match(over(build({ budget: 100 })), /over the \$100 budget/);
@@ -110,7 +111,7 @@ test('slot sizes', () => {
 
 test('price formula', () => {
   const g = makeGame();
-  const price = (item, extra) => formulaPrice(g, { ...item, ...extra });
+  const price = (item: Part | Weapon, extra: Partial<Weapon> = {}) => formulaPrice(g, { ...item, ...extra } as Part | Weapon);
   const [core, , head] = g.parts;
   const [smg] = g.weapons;
   assert.equal(price(core), 4000);
@@ -123,13 +124,13 @@ test('price formula', () => {
 
 test('validation catches bad data', () => {
   const g = makeGame();
-  g.parts[2].draw = 'lots';
+  Object.assign(g.parts[2], { draw: 'lots' });
   g.weapons[1].id = 'smg';
   assert.equal(validateGame(g).length, 2);
 });
 
 test('the real data files are valid', async () => {
-  const read = async (n) => JSON.parse(await readFile(new URL(`../data/${n}.json`, import.meta.url), 'utf8'));
+  const read = async (n: string) => JSON.parse(await readFile(new URL(`../data/${n}.json`, import.meta.url), 'utf8'));
   assert.deepEqual(validateGame(await read('game')), []);
   assert.deepEqual(validateBuilds(await read('builds')), []);
 });
@@ -149,7 +150,7 @@ test('damage can be dice, and bonuses add to them', () => {
 test('other parts can add Evasion, and a Head can add Accuracy', () => {
   const g = makeGame();
   const base = assemble(g, build());
-  Object.assign(g.parts.find((p) => p.id === build().parts.head), { evasion: 5, accuracy: 1 });
+  Object.assign(g.parts.find((p) => p.id === build().parts.head)!, { evasion: 5, accuracy: 1 });
   const u = assemble(g, build());
   assert.deepEqual([u.evasion - base.evasion, u.accuracy - base.accuracy, u.licenseLevel], [5, 1, 1]);
 });

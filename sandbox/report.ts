@@ -1,9 +1,10 @@
 // Prints every saved build with its current numbers. Usage: npm run report
 import { readFile } from 'node:fs/promises';
-import { assemble, validateGame, validateBuilds } from './engine.js';
+import { assemble, validateGame, validateBuilds } from './engine.ts';
+import type { Build, Game } from './types.ts';
 
-const read = async (name) => JSON.parse(await readFile(new URL(`../data/${name}.json`, import.meta.url), 'utf8'));
-const [game, builds] = [await read('game'), await read('builds')];
+const read = async (name: string) => JSON.parse(await readFile(new URL(`../data/${name}.json`, import.meta.url), 'utf8'));
+const [game, builds]: [Game, Build[]] = [await read('game'), await read('builds')];
 const errors = [...validateGame(game), ...validateBuilds(builds)];
 if (errors.length) {
   console.error(errors.join('\n'));
