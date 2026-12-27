@@ -9,7 +9,8 @@
       "lockOnBonus": 2,
       "unarmedDamage": 1,
       "partialCoverEvasion": 20,
-      "enemyScanning": 10
+      "enemyScanning": 10,
+      "explosionBurst": 1
     },
     "licenses": [
       {
@@ -50,17 +51,18 @@
       "mountpoints": 2500,
       "mobility": 2500,
       "roleTag": 500,
+      "headExtra": 500,
+      "energyExtra": 500,
+      "explosiveExtra": 500,
       "weapon": {
         "Light": 1000,
         "Medium": 1500,
         "Heavy": 2500
       },
       "threat": {
-        "0": 0,
-        "2": 2000,
-        "3": 3500,
-        "5": 7000,
-        "6": 9000
+        "perPoint": 2000,
+        "highAbove": 10,
+        "perHighPoint": 3000
       }
     }
   },
@@ -194,7 +196,7 @@
           "count": 2,
           "name": "Shared telemetry",
           "text": "Once per turn, give an ally within 3 hexes +10% evasion until your next turn.",
-          "tactical": true
+          "systems": true
         },
         {
           "count": 4,
@@ -211,7 +213,7 @@
       "role": null,
       "capacity": 10,
       "durability": 7,
-      "armor": 1,
+      "armor": 0,
       "heatRes": 0,
       "explosiveRes": 0,
       "overboostMax": 3,
@@ -233,7 +235,7 @@
       "explosiveRes": 0,
       "overboostMax": 3,
       "threat": 2,
-      "price": 8000,
+      "price": 10000,
       "traits": [
         {
           "name": "Crossfeed",
@@ -266,7 +268,7 @@
       "explosiveRes": 1,
       "overboostMax": 3,
       "threat": 3,
-      "price": 8500,
+      "price": 11000,
       "traits": [
         {
           "name": "Adaptive lattice",
@@ -297,7 +299,7 @@
       "targeting": 1,
       "scanning": 8,
       "threat": 0,
-      "price": 2000,
+      "price": 2500,
       "traits": [],
       "bonuses": [
         {
@@ -318,7 +320,7 @@
       "targeting": 1,
       "scanning": 6,
       "threat": 0,
-      "price": 2000,
+      "price": 2500,
       "traits": [],
       "bonuses": [
         {
@@ -339,7 +341,7 @@
       "targeting": 2,
       "scanning": 12,
       "threat": 0,
-      "price": 2000,
+      "price": 2500,
       "traits": [],
       "bonuses": [
         {
@@ -360,14 +362,14 @@
       "targeting": 2,
       "scanning": 10,
       "threat": 0,
-      "price": 2000,
+      "price": 2500,
       "traits": [],
       "bonuses": [
         {
           "count": 2,
           "name": "Soft jam",
           "text": "Once per turn, choose an enemy within 6 hexes. It loses 10% evasion against the next attack.",
-          "tactical": true
+          "systems": true
         }
       ]
     },
@@ -382,7 +384,7 @@
       "targeting": 1,
       "scanning": 8,
       "threat": 0,
-      "price": 1500,
+      "price": 2000,
       "traits": [],
       "bonuses": []
     },
@@ -397,7 +399,7 @@
       "targeting": 2,
       "scanning": 10,
       "threat": 2,
-      "price": 4000,
+      "price": 6500,
       "traits": [
         {
           "name": "Synchronized optics",
@@ -423,7 +425,7 @@
       "targeting": 3,
       "scanning": 12,
       "threat": 3,
-      "price": 5500,
+      "price": 8500,
       "traits": [
         {
           "name": "Foresight",
@@ -569,7 +571,7 @@
         "Heavy"
       ],
       "threat": 2,
-      "price": 5000,
+      "price": 7000,
       "traits": [
         {
           "name": "Braced",
@@ -600,7 +602,7 @@
         "unfolding-blade"
       ],
       "threat": 3,
-      "price": 6500,
+      "price": 9000,
       "traits": [
         {
           "name": "Lunge",
@@ -696,7 +698,7 @@
           "count": 2,
           "name": "Lead the way",
           "text": "Once per turn, an ally within 3 hexes gains 1 movement on its next turn.",
-          "tactical": true
+          "systems": true
         }
       ]
     },
@@ -726,7 +728,7 @@
       "movement": 4,
       "evasion": 15,
       "threat": 2,
-      "price": 5000,
+      "price": 7000,
       "traits": [
         {
           "name": "Road speed",
@@ -752,7 +754,7 @@
       "movement": 3,
       "evasion": 10,
       "threat": 3,
-      "price": 6500,
+      "price": 9000,
       "traits": [
         {
           "name": "Any surface",
@@ -764,7 +766,7 @@
           "count": 2,
           "name": "Anchor line",
           "text": "Once per turn, pull an ally or enemy within 3 hexes 1 hex toward you.",
-          "tactical": true
+          "systems": true
         }
       ]
     }
@@ -813,7 +815,7 @@
         2
       ],
       "threat": 0,
-      "price": 1000,
+      "price": 1500,
       "effect": ""
     },
     {
@@ -828,7 +830,7 @@
         1
       ],
       "threat": 2,
-      "price": 3000,
+      "price": 5000,
       "effect": "The target can't Overboost and loses 1 movement on its next turn."
     },
     {
@@ -849,7 +851,7 @@
         "Arcing"
       ],
       "threat": 1,
-      "price": 3000,
+      "price": 3500,
       "effect": ""
     },
     {
@@ -879,7 +881,7 @@
         4
       ],
       "threat": 0,
-      "price": 1500,
+      "price": 2000,
       "effect": ""
     },
     {
@@ -899,27 +901,23 @@
       "effect": ""
     },
     {
-      "id": "scutum",
-      "name": "Scutum",
+      "id": "shield-unit",
+      "name": "Shield Unit",
       "manufacturer": "Cortez United",
       "size": "Medium",
       "type": null,
       "range": 0,
       "melee": false,
       "damage": [],
+      "limited": 2,
+      "tactical": {
+        "kind": "boost",
+        "stat": "armor",
+        "add": 1
+      },
       "threat": 0,
       "price": 1500,
-      "effect": "Shield. While equipped, gain 1 Armor and 1 Explosive Resistance.",
-      "effects": [
-        {
-          "stat": "armor",
-          "add": 1
-        },
-        {
-          "stat": "explosiveRes",
-          "add": 1
-        }
-      ]
+      "effect": "Tactical. Gain 1 Armor until the start of your next turn."
     },
     {
       "id": "medium-weight-tactical-shotgun",
@@ -935,7 +933,7 @@
       "spread": 2,
       "opportunity": 2,
       "threat": 2,
-      "price": 3500,
+      "price": 5500,
       "effect": ""
     },
     {
@@ -953,7 +951,7 @@
         "Homing"
       ],
       "threat": 2,
-      "price": 3500,
+      "price": 6000,
       "effect": "Halves the target's evasion."
     },
     {
@@ -968,7 +966,7 @@
         4
       ],
       "threat": 3,
-      "price": 5000,
+      "price": 7500,
       "effect": "On a hit, a second enemy within 3 hexes of the target takes 3 damage."
     },
     {
@@ -1014,7 +1012,7 @@
         5
       ],
       "threat": 0,
-      "price": 2500,
+      "price": 3000,
       "effect": "Also deals 1 damage to units adjacent to the target."
     },
     {
@@ -1030,7 +1028,7 @@
         4
       ],
       "threat": 2,
-      "price": 4500,
+      "price": 7000,
       "effect": "Two separate attacks. They may have different targets."
     },
     {
@@ -1046,7 +1044,7 @@
       ],
       "opportunity": 1,
       "threat": 3,
-      "price": 6000,
+      "price": 8500,
       "effect": "Pushes the target 2 hexes."
     },
     {
@@ -1243,7 +1241,7 @@
             1
           ],
           "limited": 2,
-          "effect": "On a hit, the target is Jammed."
+          "inflicts": "jammed"
         }
       ],
       "tactical": [

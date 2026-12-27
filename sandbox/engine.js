@@ -5,6 +5,7 @@
 export const ROLES = ['Testudo', 'Gladius', 'Velox', 'Corvus'];
 export const SIZES = ['Light', 'Medium', 'Heavy'];
 export const PART_TYPES = ['core', 'head', 'mountpoints', 'mobility'];
+export const CONDITION_IDS = ['stunned', 'immobilized', 'jammed'];
 export const DAMAGE_TYPES = ['Kinetic', 'Heat', 'Explosive', 'Electric'];
 
 /** Damage is a number, or dice such as "1d6" or "2d6+1". */
@@ -30,7 +31,8 @@ export const findPart = (game, id) => game.parts.find((p) => p.id === id);
 export const findWeapon = (game, id) => game.weapons.find((w) => w.id === id);
 /** What a unit is allowed in one turn: two actions, so at most two weapons. */
 export const ACTIONS_PER_TURN = 2;
-export const TACTICAL_KINDS = ['disengage', 'disrupt'];
+export const TACTICAL_KINDS = ['disengage', 'disrupt', 'boost'];
+export const BOOST_STATS = ['armor', 'heatRes', 'explosiveRes', 'electricRes', 'evasion'];
 
 export const findEnemy = (game, id) => game.enemies?.find((e) => e.id === id);
 
@@ -52,15 +54,23 @@ export function mountedWeapons(game, build) {
   });
 }
 
-/** The price the formula in rules.pricing gives, or null if a Threat has no premium set. */
+/** What an item's Threat adds to its price: one rate per point, and a higher one past `highAbove`. */
+export function threatPremium(pricing, threat) {
+  const { perPoint, highAbove, perHighPoint } = pricing.threat;
+  return Math.min(threat, highAbove) * perPoint + Math.max(0, threat - highAbove) * perHighPoint;
+}
+
+/** The price the formula in rules.pricing gives, or null for Unique weapons, which are priced with their part. */
 export function formulaPrice(game, item) {
   const p = game.rules.pricing;
-  const premium = p.threat[item.threat];
-  if (premium === undefined) return null;
   if (item.size === 'Unique') return null;
-  if (item.size) return p.weapon[item.size] + premium;
+  const premium = threatPremium(p, item.threat);
+  if (item.size) {
+    const extra = { Heat: p.energyExtra, Electric: p.energyExtra, Explosive: p.explosiveExtra }[item.type] ?? 0;
+    return p.weapon[item.size] + extra + premium;
+  }
   const base = item.part === 'core' ? p.core + p.perCapacity * item.capacity : p[item.part];
-  return base + (item.role ? p.roleTag : 0) + premium;
+  return base + (item.part === 'head' ? p.headExtra : 0) + (item.role ? p.roleTag : 0) + premium;
 }
 
 /**
@@ -118,12 +128,12 @@ export function assemble(game, build) {
     heatRes: core?.heatRes ?? 0,
     explosiveRes: core?.explosiveRes ?? 0,
     electricRes: core?.electricRes ?? 0,
-    accuracy: 0, // each point is 5%
+    accuracy: parts.head?.accuracy ?? 0, // each point is 5%
     targeting: parts.head?.targeting ?? 1, // how many enemies it can Lock On to
     scanning: parts.head?.scanning ?? 0, // how far away it picks up enemies it can't see
     overboostEvery: rules.combat?.overboostEvery ?? 3,
     movement: mobility?.movement ?? 0,
-    evasion: mobility?.evasion ?? 0,
+    evasion: sum(fitted.map((p) => p.evasion ?? 0)), // the Mobility part sets the base, and others can add to it
     underweight: steps,
   };
 
@@ -176,6 +186,7 @@ export function assemble(game, build) {
     burst: stats.movement + overboost,
     cost, budget, saved: budget - cost,
     threat, threatCap,
+    licenseLevel: rules.licenses.indexOf(license) + 1,
     // The most a turn can deal to one target: its two best weapons, with average dice.
     damage: sum(weapons.map(averageOf).sort((a, b) => b - a).slice(0, ACTIONS_PER_TURN)),
     roleCounts, bonuses, traits, weapons,
@@ -201,6 +212,10 @@ export function validateGame(game) {
       else if (e.stat === 'damage' && !Array.isArray(e.sizes)) errors.push(`${item.name}: a damage effect needs "sizes"`);
     }
   };
+  const checkTactical = (t, name) => {
+    if (t.kind && !TACTICAL_KINDS.includes(t.kind)) errors.push(`${name}: unknown tactical kind "${t.kind}"`);
+    if (t.kind === 'boost' && !(BOOST_STATS.includes(t.stat) && Number.isFinite(t.add))) errors.push(`${name}: a boost needs an "add" and a "stat", one of ${BOOST_STATS.join(', ')}`);
+  };
   // Weapons and enemy attacks can both be Limited and carry tags.
   const checkUse = (w, name) => {
     if (w.limited !== undefined && w.limited !== null && !(Number.isInteger(w.limited) && w.limited > 0)) errors.push(`${name}: "limited" must be a whole number, 1 or more`);
@@ -210,6 +225,9 @@ export function validateGame(game) {
     if (has(w.burst) && !(Number.isInteger(w.burst) && w.burst > 0)) errors.push(`${name}: "burst" must be a whole number, 1 or more`);
     if (has(w.falloff) && !(Number.isFinite(w.falloff) && w.falloff >= 0)) errors.push(`${name}: "falloff" must be a number, 0 or more`);
     if (has(w.burst) !== has(w.falloff)) errors.push(`${name}: "burst" and "falloff" go together`);
+    if (has(w.tactical)) checkTactical(w.tactical, name);
+    needNumbers({ name, ...w }, ['minimum', 'accuracy'].filter((f) => has(w[f])));
+    if (has(w.inflicts) && !CONDITION_IDS.includes(w.inflicts)) errors.push(`${name}: "inflicts" must be ${CONDITION_IDS.join(', ')} or empty`);
     if (w.tags !== undefined && !(Array.isArray(w.tags) && w.tags.every((t) => typeof t === 'string'))) errors.push(`${name}: "tags" must be a list of words`);
   };
   for (const item of [...game.parts, ...game.weapons, ...(game.enemies ?? [])]) {
@@ -222,7 +240,7 @@ export function validateGame(game) {
     needNumbers(p, ['durability', 'threat', 'price', p.part === 'core' ? 'capacity' : 'draw']);
     if (p.part === 'core') needNumbers(p, ['armor', 'heatRes', 'explosiveRes', 'overboostMax']);
     if (p.part === 'core' && p.electricRes !== undefined) needNumbers(p, ['electricRes']);
-    if (p.part === 'head') needNumbers(p, ['targeting', 'scanning'].filter((f) => p[f] !== undefined));
+    needNumbers(p, ['targeting', 'scanning', 'accuracy', 'evasion'].filter((f) => p[f] !== undefined && p[f] !== null));
     if (p.part === 'mobility') needNumbers(p, ['movement', 'evasion']);
     if (p.role !== null && !ROLES.includes(p.role) && !(p.role === 'Any' && p.part === 'core')) errors.push(`${p.name}: unknown Role "${p.role}"`);
     if (!Array.isArray(p.traits) || !Array.isArray(p.bonuses)) errors.push(`${p.name}: needs "traits" and "bonuses" lists`);
@@ -246,7 +264,11 @@ export function validateGame(game) {
     needNumbers(e, ['durability', 'movement', 'evasion', 'armor', 'heatRes', 'explosiveRes', 'electricRes', 'targeting', 'scanning'].filter((f) => !undecided(e[f])));
     if (!undecided(e.threat) && !Number.isFinite(e.threat)) errors.push(`${e.name}: "threat" must be a number`);
     if (e.evasion % 5) errors.push(`${e.name}: enemy Evasion goes in steps of 5%`);
-    for (const t of e.tactical ?? []) if (!t.name || (t.kind && !TACTICAL_KINDS.includes(t.kind))) errors.push(`${e.name}: bad tactical action ${JSON.stringify(t)}`);
+    for (const t of e.tactical ?? []) {
+      if (!t.name) errors.push(`${e.name}: a tactical action needs a name`);
+      checkTactical(t, `${e.name}, ${t.name}`);
+    }
+    if (e.license !== undefined) needNumbers(e, ['license']);
     if (!Array.isArray(e.attacks)) { errors.push(`${e.name}: needs an "attacks" list`); continue; }
     for (const a of e.attacks) {
       if (!undecided(a.range)) needNumbers({ ...a, name: `${e.name}, ${a.name}` }, ['range']);
@@ -257,10 +279,14 @@ export function validateGame(game) {
   }
   const r = game.rules;
   needNumbers({ name: 'Rules', ...r }, ['startingBudget', 'overboostCap', 'coreCountsAs']);
-  if (r.combat) needNumbers({ name: 'Rules', ...r.combat }, ['overboostEvery', 'lockOnBonus', 'unarmedDamage', 'partialCoverEvasion', 'enemyScanning'].filter((k) => r.combat[k] !== undefined));
+  if (r.combat) needNumbers({ name: 'Rules', ...r.combat }, ['overboostEvery', 'lockOnBonus', 'unarmedDamage', 'partialCoverEvasion', 'enemyScanning', 'explosionBurst'].filter((k) => r.combat[k] !== undefined));
   if (!['mech', 'item'].includes(r.threatCapScope)) errors.push('Rules: threatCapScope must be "mech" or "item"');
   if (!Array.isArray(r.licenses) || !r.licenses.length) errors.push('Rules: needs a list of licenses');
   if (!r.pricing?.weapon || !r.pricing?.threat) errors.push('Rules: needs a pricing section');
+  else {
+    needNumbers({ name: 'Rules, pricing', ...r.pricing }, ['core', 'perCapacity', 'head', 'mountpoints', 'mobility', 'roleTag', 'headExtra', 'energyExtra', 'explosiveExtra']);
+    needNumbers({ name: 'Rules, pricing by Threat', ...r.pricing.threat }, ['perPoint', 'highAbove', 'perHighPoint']);
+  }
   return errors;
 }
 

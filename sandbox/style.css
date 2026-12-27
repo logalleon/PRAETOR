@@ -138,6 +138,7 @@ button:disabled { opacity: .5; cursor: default; }
 .hex { fill: var(--hex); stroke: var(--line); }
 .hex.open { cursor: pointer; fill: color-mix(in srgb, var(--player) 24%, var(--hex)); }
 .hex.overboost { fill: color-mix(in srgb, var(--accent) 28%, var(--hex)); }
+.hex.blast { fill: color-mix(in srgb, var(--accent) 28%, var(--hex)); }
 .hex.place { fill: var(--hex); }
 .hex.open:hover { fill: color-mix(in srgb, var(--ink) 30%, var(--hex)); }
 .hex.wall { fill: var(--dim); }

@@ -1,19 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { act, actingGroup, alive, burstTargets, createBattle, findUnit, missingStats, moveOptions, pendingOffers, previewAttack, spreadOptions, unitsIn } from '../sandbox/combat.js';
+import { act, actingGroup, alive, burstTargets, createBattle, findUnit, missingStats, moveOptions, pendingOffers, previewAttack, previewBlast, spreadOptions, unitsIn } from '../sandbox/combat.js';
 import { distance, fromCell, key, reachable, toCell, triangles } from '../sandbox/hex.js';
 import { validateGame } from '../sandbox/engine.js';
 
 const game = JSON.parse(await readFile(new URL('../data/game.json', import.meta.url), 'utf8'));
-const builds = JSON.parse(await readFile(new URL('../data/builds.json', import.meta.url), 'utf8'));
+// An open budget, so price changes don't stop these builds from fighting.
+const builds = JSON.parse(await readFile(new URL('../data/builds.json', import.meta.url), 'utf8')).map((b) => ({ ...b, budget: 1e6 }));
 
 // Fixed units, so these tests keep passing while the real data is rebalanced.
-const weapon = (extra) => ({ name: 'Gun', type: 'Kinetic', range: 5, damage: [3], effect: '', tags: [], opportunity: null, spread: null, burst: null, falloff: null, limited: null, charges: null, ...extra });
+const weapon = (extra) => ({ name: 'Gun', type: 'Kinetic', range: 5, damage: [3], effect: '', tags: [], opportunity: null, spread: null, burst: null, falloff: null, limited: null, charges: null, minimum: 0, accuracy: 0, inflicts: null, unarmed: false, lost: false, ...extra });
 const unit = (id, side, hex, extra = {}) => {
   const u = {
     id, name: id, group: id, side, hex, threat: 0, durability: 10, maxDurability: 10, movement: 2, evasion: 0, armor: 0, heatRes: 0,
-    explosiveRes: 0, electricRes: 0, accuracy: 0, overboost: 0, overboostEvery: 3, cooldown: 0, targeting: 1, scanning: 0, reacted: 0,
+    explosiveRes: 0, electricRes: 0, accuracy: 0, overboost: 0, overboostEvery: 3, cooldown: 0, targeting: 1, scanning: 0, reacted: 0, license: 1, failed: false, unique: false, boosts: [],
     locks: [], conditions: {}, tactical: [], weapons: [weapon()], notes: [], moved: 0, used: { mobility: null, tactical: null, weapons: 0 }, ...extra,
   };
   return { ...u, fired: u.weapons.map(() => 0) };
@@ -23,7 +24,7 @@ const fight = (units) => {
   const ids = [...new Set(units.map((u) => u.group))];
   return {
     map: { cols: 15, rows: 11, cover: [], partial: [] }, units, groups: ids.map((id) => ({ id, name: id, side: units.find((u) => u.group === id).side, rolls: [1] })),
-    rules: { lockOnBonus: 2 }, phase: 'fight', round: 1, order: ids, turn: 0, dice: 1, winner: null, pending: null, log: [],
+    rules: { lockOnBonus: 2, explosionBurst: 1 }, phase: 'fight', round: 1, order: ids, turn: 0, dice: 1, winner: null, pending: null, log: [],
   };
 };
 const at = (col, row) => fromCell(col, row);
@@ -46,13 +47,16 @@ test('players hit on d20 + Accuracy, enemies on d100, and both must beat Evasion
   assert.equal(previewAttack(b, p, 0, { ...e, evasion: 200 }).chance, 0);
 });
 
-test('resistances reduce their own damage type, to a minimum of 1', () => {
+test('Armor and resistances can stop a hit completely, unless it has a Minimum', () => {
   const b = fight([unit('p', 'player', at(1, 1)), unit('e', 'enemy', at(3, 1), { armor: 1, electricRes: 9 })]);
   const [p, e] = b.units;
   assert.equal(previewAttack(b, p, 0, e).damage, 2);
   assert.equal(previewAttack(b, p, 0, e, { damage: 2 }).damage, 4);
   p.weapons[0].type = 'Electric';
-  assert.equal(previewAttack(b, p, 0, e).damage, 1);
+  assert.equal(previewAttack(b, p, 0, e).damage, 0);
+  assert.equal(findUnit(attack(b), 'e').durability, 10);
+  p.weapons[0].minimum = 2;
+  assert.equal(findUnit(attack(b), 'e').durability, 8);
   p.weapons[0].type = 'Heat';
   assert.equal(previewAttack(b, p, 0, e).damage, 3);
 });
@@ -186,7 +190,7 @@ test('moving past an Opportunity weapon lets its owner attack, once a round', ()
   assert.equal(findUnit(b, 'e').used.weapons, 0, 'it does not use up a turn action');
   b.units[0].moved = 0;
   assert.equal(moveTo(b, at(1, 1)).pending, null, 'only once a round');
-  const dead = act(moveTo(start(1, { durability: 1 }), at(6, 1)), { type: 'opportunity', unit: 'e', weapon: 0 });
+  const dead = act(moveTo(start(1, { durability: 1, failed: true, license: 0 }), at(6, 1)), { type: 'opportunity', unit: 'e', weapon: 0 });
   assert.deepEqual([dead.phase, dead.winner, dead.pending], ['over', 'enemy', null]);
   assert.equal(moveTo(start(2), at(2, 1)).pending, null, 'closing in is safe, even with Opportunity 2');
   b = moveTo(start(2), at(6, 1));
@@ -271,6 +275,124 @@ test('Burst deals falloff damage around the target, and evaded explosives deal h
   const rifle = start(500);
   rifle.units[0].weapons = [weapon()];
   assert.deepEqual(lost(attack(rifle)), [0, 0, 0, 0], 'other damage types do nothing when they miss');
+});
+
+test('a Burst weapon can be aimed at an empty hex, to spare an ally', () => {
+  const grenade = weapon({ type: 'Explosive', range: 4, damage: [4], burst: 1, falloff: 2, tags: ['Arcing'], limited: 3, charges: 3 });
+  const b = fight([unit('p', 'player', at(1, 1), { weapons: [grenade, weapon()] }), unit('ally', 'player', at(2, 1)), unit('e', 'enemy', at(4, 1), { group: 'es' }), unit('f', 'enemy', at(6, 1), { group: 'es' })]);
+  const throwAt = (hex, i = 0) => act(b, { type: 'attack', unit: 'p', weapon: i, hex });
+  const after = throwAt(at(5, 1));
+  assert.deepEqual(after.units.map((u) => u.durability), [10, 10, 8, 8]);
+  assert.deepEqual([after.units[0].used.weapons, after.units[0].weapons[0].charges], [1, 2]);
+  assert.deepEqual(previewBlast(b, b.units[0], 0, at(3, 1)).hits.map((x) => x.target.id), ['ally', 'e'], 'it warns about allies');
+  assert.throws(() => throwAt(at(4, 1)), /standing there/);
+  assert.throws(() => throwAt(at(7, 1)), /away/);
+  assert.throws(() => throwAt(at(5, 1), 1), /target an enemy/);
+  b.map.cover = [key(at(5, 1))];
+  assert.throws(() => throwAt(at(5, 1)), /Full cover/);
+});
+
+test('a player at 0 Durability rolls a d10: it explodes on a 10, or limps on without two weapons', () => {
+  const start = (dice, extra = {}) => ({
+    ...fight([
+      unit('e', 'enemy', at(1, 1), { group: 'es', weapons: [weapon({ damage: [50] })] }), unit('near', 'enemy', at(4, 2), { group: 'es', durability: 99 }), unit('far', 'enemy', at(8, 8), { group: 'es' }),
+      unit('p', 'player', at(4, 1), { license: 2, weapons: [weapon({ name: 'A' }), weapon({ name: 'B' }), weapon({ name: 'C' }), weapon({ name: 'Fists', unarmed: true }), weapon({ name: 'Shield', damage: [] })], ...extra }),
+      unit('q', 'player', at(12, 1)),
+    ]), dice,
+  });
+  const shoot = (b) => act(b, { type: 'attack', unit: 'e', weapon: 0, target: 'p' });
+  let blown = 0;
+  for (let dice = 1; dice <= 300; dice++) {
+    const b = shoot(start(dice));
+    const p = findUnit(b, 'p');
+    const taken = 99 - findUnit(b, 'near').durability;
+    if (alive(p)) {
+      assert.deepEqual([p.durability, p.failed, taken], [3, true, 0], 'License 2 comes back with 3');
+      const lost = p.weapons.filter((w) => w.lost).map((w) => w.name);
+      assert.ok(lost.length === 2 && !lost.includes('Fists') && !lost.includes('Shield'));
+    } else {
+      blown++;
+      assert.ok(taken >= 2 && taken <= 24, '2d12');
+      assert.equal(findUnit(b, 'far').durability, 10);
+    }
+  }
+  assert.ok(blown > 10 && blown < 60, `about 1 in 10, got ${blown} of 300`);
+  for (let dice = 1; dice <= 20; dice++) assert.ok(!alive(findUnit(shoot(start(dice, { failed: true })), 'p')), 'the second time it always explodes');
+  const enemy = act(fight([unit('p', 'player', at(1, 1), { weapons: [weapon({ damage: [50] })] }), unit('e', 'enemy', at(2, 1)), unit('f', 'enemy', at(5, 5))]), { type: 'attack', unit: 'p', weapon: 0, target: 'e' });
+  assert.deepEqual([alive(findUnit(enemy, 'e')), findUnit(enemy, 'p').durability], [false, 10], 'enemies are just destroyed');
+});
+
+test('an explosion can set off another player, and a lost weapon cannot be used', () => {
+  let b = fight([unit('e', 'enemy', at(1, 1), { weapons: [weapon({ damage: [50] })] }), unit('p', 'player', at(4, 1), { failed: true }), unit('q', 'player', at(5, 1), { failed: true, durability: 1 })]);
+  b = act(b, { type: 'attack', unit: 'e', weapon: 0, target: 'p' });
+  assert.deepEqual([b.phase, b.winner, b.log.filter((l) => l.text.includes('exploded')).length], ['over', 'enemy', 2]);
+  const c = fight([unit('p', 'player', at(1, 1), { weapons: [weapon({ lost: true })] }), unit('e', 'enemy', at(3, 1))]);
+  assert.throws(() => attack(c), /out of action/);
+});
+
+test('lost weapons are rolled on a d6, or a bigger die for more weapons, until two are hit', () => {
+  const lose = (n, dice) => {
+    const guns = Array.from({ length: n }, (_, i) => weapon({ name: `W${i + 1}` }));
+    const b = { ...fight([unit('p', 'player', at(1, 1), { weapons: guns }), unit('e', 'enemy', at(9, 9))]), dice };
+    const after = act(b, { type: 'setDurability', unit: 'p', value: 0 });
+    return { p: findUnit(after, 'p'), text: after.log.at(-1).text };
+  };
+  for (const [n, die] of [[3, 'd6'], [7, 'd8']]) {
+    for (let dice = 1; dice <= 30; dice++) {
+      const { p, text } = lose(n, dice);
+      if (!alive(p)) continue;
+      const rolls = text.match(new RegExp(`\\(${die}: ([\\d, ]+)\\)`))[1].split(', ').map(Number);
+      const lost = p.weapons.flatMap((w, i) => (w.lost ? [i + 1] : [])).sort();
+      assert.deepEqual([...new Set(rolls.filter((x) => x <= n))].sort(), lost);
+      assert.equal(lost.length, 2);
+    }
+  }
+});
+
+test('a Unique enemy can fail or explode at 0 Durability like a player', () => {
+  const ends = new Set();
+  for (let dice = 1; dice <= 60; dice++) {
+    const b = { ...fight([unit('p', 'player', at(1, 1), { durability: 99, weapons: [weapon({ damage: [50] })] }), unit('e', 'enemy', at(2, 1), { unique: true })]), dice };
+    const after = attack(b);
+    const e = findUnit(after, 'e');
+    const taken = 99 - findUnit(after, 'p').durability;
+    ends.add(alive(e) ? 'failing' : 'exploded');
+    if (alive(e)) assert.deepEqual([e.durability, taken], [2, 0]);
+    else assert.ok(taken >= 1 && taken <= 12);
+  }
+  assert.equal(ends.size, 2);
+});
+
+test('the Shield Unit gives 1 Armor until the next turn, twice', () => {
+  const wall = builds.find((x) => x.id === 'testudo-wall');
+  let b = createBattle(game, { players: [wall], blocks: [{ name: 'A', enemies: ['ucam'] }] });
+  b = act(b, { type: 'start' });
+  const mine = () => findUnit(b, 'player-1');
+  const next = () => { b = act(b, { type: 'endTurn' }); };
+  if (actingGroup(b).side === 'enemy') next();
+  const armor = mine().armor;
+  for (let i = 0; i < 2; i++) {
+    b = act(b, { type: 'tactical', unit: 'player-1', index: 0 });
+    assert.equal(mine().armor, armor + 1);
+    next();
+    assert.equal(mine().armor, armor + 1, 'it lasts through the enemy turn');
+    next();
+    assert.equal(mine().armor, armor);
+  }
+  assert.throws(() => act(b, { type: 'tactical', unit: 'player-1', index: 0 }), /out of charges/);
+  b = act(b, { type: 'resupply', unit: 'player-1' });
+  act(b, { type: 'tactical', unit: 'player-1', index: 0 });
+});
+
+test('a weapon can inflict a condition on a hit, and its Accuracy is its own', () => {
+  const start = (evasion) => fight([unit('p', 'player', at(1, 1), { weapons: [weapon({ inflicts: 'jammed' }), weapon({ accuracy: 2 })] }), unit('e', 'enemy', at(3, 1), { evasion })]);
+  const b = attack(start(0));
+  assert.deepEqual(findUnit(b, 'e').conditions, { jammed: true });
+  assert.throws(() => act(act(b, { type: 'endTurn' }), { type: 'attack', unit: 'e', weapon: 0, target: 'p' }), /Jammed/);
+  assert.deepEqual(findUnit(turn(b), 'e').conditions, {}, 'it lasts through the next turn');
+  assert.deepEqual(findUnit(attack(start(500)), 'e').conditions, {}, 'a miss does nothing');
+  const [p, e] = start(50).units;
+  assert.deepEqual([0, 1].map((i) => previewAttack(start(50), p, i, e).chance), [0.5, 0.6]);
 });
 
 test('an enemy without a Scanning value gets the default', () => {

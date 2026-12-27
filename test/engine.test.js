@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { assemble, averageDamage, parseDamage, formulaPrice, validateGame, validateBuilds, weaponFits } from '../sandbox/engine.js';
+import { assemble, averageDamage, parseDamage, threatPremium, formulaPrice, validateGame, validateBuilds, weaponFits } from '../sandbox/engine.js';
 
 // A small fixed ruleset, so these tests keep passing while the real data is rebalanced.
 const part = (id, type, extra) => ({ id, name: id, part: type, role: null, durability: 2, threat: 0, price: 1000, traits: [], bonuses: [], ...extra });
@@ -10,7 +10,7 @@ const makeGame = () => ({
   rules: {
     startingBudget: 20000, overboostCap: 4, coreCountsAs: 2, threatCapScope: 'mech',
     licenses: [{ name: 'I', price: 0, threatCap: 6 }, { name: 'V', price: 1, threatCap: null }],
-    pricing: { core: 500, perCapacity: 500, head: 1500, mountpoints: 2500, mobility: 2500, roleTag: 500, weapon: { Light: 1000, Medium: 1500, Heavy: 2500 }, threat: { 0: 0, 2: 2000 } },
+    pricing: { core: 500, perCapacity: 500, head: 1500, mountpoints: 2500, mobility: 2500, roleTag: 500, weapon: { Light: 1000, Medium: 1500, Heavy: 2500 }, headExtra: 500, energyExtra: 500, explosiveExtra: 500, threat: { perPoint: 2000, highAbove: 10, perHighPoint: 3000 } },
   },
   parts: [
     part('core', 'core', {
@@ -110,9 +110,15 @@ test('slot sizes', () => {
 
 test('price formula', () => {
   const g = makeGame();
-  assert.equal(formulaPrice(g, g.parts[0]), 4000);
-  assert.equal(formulaPrice(g, g.weapons[3]), 3000);
-  assert.equal(formulaPrice(g, g.weapons[2]), null, 'no premium is set for Threat 6');
+  const price = (item, extra) => formulaPrice(g, { ...item, ...extra });
+  const [core, , head] = g.parts;
+  const [smg] = g.weapons;
+  assert.equal(price(core), 4000);
+  assert.equal(price(head), 2500, 'base, Role tag and the Head extra');
+  assert.deepEqual([price(smg), price(smg, { type: 'Heat' }), price(smg, { type: 'Electric' }), price(smg, { type: 'Explosive' })], [1000, 1500, 1500, 1500]);
+  assert.equal(price(smg, { type: 'Explosive', threat: 1 }), 3500);
+  assert.equal(price(smg, { size: 'Unique' }), null);
+  assert.deepEqual([0, 1, 3, 10, 13].map((t) => threatPremium(g.rules.pricing, t)), [0, 2000, 6000, 20000, 29000]);
 });
 
 test('validation catches bad data', () => {
@@ -138,4 +144,12 @@ test('damage can be dice, and bonuses add to them', () => {
   assert.equal(u.damage, 8);
   g.weapons[0].damage = ['lots'];
   assert.equal(validateGame(g).length, 1);
+});
+
+test('other parts can add Evasion, and a Head can add Accuracy', () => {
+  const g = makeGame();
+  const base = assemble(g, build());
+  Object.assign(g.parts.find((p) => p.id === build().parts.head), { evasion: 5, accuracy: 1 });
+  const u = assemble(g, build());
+  assert.deepEqual([u.evasion - base.evasion, u.accuracy - base.accuracy, u.licenseLevel], [5, 1, 1]);
 });

@@ -33,16 +33,15 @@ Stat edits stay on the page until you choose **Save to file**. Saving or deletin
 | `sandbox/server.js` | Local server that reads and writes the data files. |
 | `sandbox/app.js` | The rest of the page. |
 | `DECISIONS.md` | What is settled, and what the simulator assumes. |
+| `ENEMY_STYLES.md` | How each kind of enemy behaves. |
 | `TODOS.md` | Open questions and work to do. |
 
 ## What the numbers assume
 
 Most stats and prices are still proposals. These rules are open too, and the sandbox takes a side so it can calculate:
 
-- A Role Core plus two matching parts reaches the Role 4 bonus.
 - A Light weapon in a Heavy slot gives 2 Underweight. Empty and Unique slots give none.
-- Movement and evasion come from the Mobility part. Each Core has its own Overboost maximum.
-- The Threat cap applies to the whole mech. You can switch it to each item under Rules.
+- Movement comes from the Mobility part. Each Core has its own Overboost maximum.
 - "Choose one weapon" bonuses go to the weapon that gains most, and apply to each of its attacks.
 
 Damage is the most a build can deal in one turn, before armor: its two best weapons on a single target, with every attack hitting and average dice. Damage can be a number or dice, such as `"1d6"`. A turn has at most two Weapon System actions. It leaves out conditional effects such as "if you haven't moved", which appear as text only.
@@ -57,11 +56,15 @@ A bonus or weapon can carry an `effects` list, which is what changes the numbers
 
 `stat` is one of `durability`, `armor`, `heatRes`, `explosiveRes`, `electricRes`, `accuracy`, `targeting`, `scanning`, `overboostEvery`, `movement`, `evasion`, `underweight` or `damage`. A `damage` effect also needs `sizes`, such as `["Light"]`. Adding `"when": "underweight"` applies it only while a slot is underweight.
 
-A bonus with `"tactical": true` costs a Tactical action in combat. A weapon or enemy attack can have `"limited": 2` for two charges, `"opportunity": 1` or `2`, `"spread": 2`, and `"tags": ["Homing"]` or `["Arcing"]`. `"burst": 1` with `"falloff": 2` deals 2 damage to every other unit within 1 hex of the target.
+A bonus with `"systems": true` is a Systems action, which is free and shown as "Systems - " before its text. One with `"tactical": true` costs a Tactical action in combat. A weapon or enemy attack can have `"limited": 2` for two charges, `"opportunity": 1` or `2`, `"spread": 2`, and `"tags": ["Homing"]` or `["Arcing"]`. `"burst": 1` with `"falloff": 2` deals 2 damage to every other unit within 1 hex of the target. `"minimum": 1` means a hit always deals at least 1, `"accuracy": 2` adds 10% to that weapon's attacks, and `"inflicts": "jammed"` (or `stunned`, `immobilized`) puts that condition on a target it hits.
+
+A Head can have `"accuracy"`, and any part can have `"evasion"`, which adds to the Mobility part's.
+
+Equipment such as a shield goes in the weapons list with no damage and a `tactical` entry. `{ "kind": "boost", "stat": "armor", "add": 1 }` gives 1 Armor until the unit's next turn.
 
 ### Enemies
 
-Enemies are in the `enemies` list. A `null` stat is undecided, and `"draft": true` marks a proposal. `"flying": true` lets it cross terrain and avoid melee. Evasion is a percentage in steps of 5. Entries in an enemy's `tactical` list can have a `kind` the simulator understands, `disengage` or `disrupt`. Without one, using it only spends the action.
+Enemies are in the `enemies` list. A `null` stat is undecided, and `"draft": true` marks a proposal. `"flying": true` lets it cross terrain and avoid melee. Evasion is a percentage in steps of 5. Entries in an enemy's `tactical` list can have a `kind` the simulator understands, `disengage`, `disrupt` or `boost`. Without one, using it only spends the action. `"unique": true` marks a named pilot, whose mech can fail or explode at 0 Durability.
 
 ## Combat simulator
 
@@ -73,7 +76,7 @@ Conditional effects such as "if you haven't moved" are not applied automatically
 
 - `createBattle(game, setup)` makes a battle from builds and enemy blocks.
 - `act(battle, action)` returns the battle after one action, or throws an error that says why it isn't allowed. It never changes the battle you pass in.
-- `actionsLeft`, `moveOptions`, `overboostOptions`, `disengageOptions`, `spreadOptions` and `previewAttack` tell you what a unit can do and its odds.
+- `actionsLeft`, `moveOptions`, `overboostOptions`, `disengageOptions`, `spreadOptions`, `previewAttack` and `previewBlast` tell you what a unit can do and its odds.
 
 When a move provokes an Opportunity attack, the battle stops with `battle.pending` set. Answer it with an `opportunity` or `pass` action. `pendingOffers(battle)` lists the choices.
 

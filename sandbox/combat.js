@@ -8,7 +8,7 @@
 import { ACTIONS_PER_TURN, assemble, parseDamage } from './engine.js';
 import { distance, fromCell, key, linesBetween, onMap, reachable, sameHex, straightLines, triangles } from './hex.js';
 
-export const COMBAT_RULES = { lockOnBonus: 2, unarmedDamage: 1, partialCoverEvasion: 20, enemyScanning: 10 };
+export const COMBAT_RULES = { lockOnBonus: 2, unarmedDamage: 1, partialCoverEvasion: 20, enemyScanning: 10, explosionBurst: 1 };
 export const CONDITIONS = {
   stunned: ['Stunned', 'no actions'],
   immobilized: ['Immobilized', "can't move"],
@@ -67,9 +67,13 @@ export function mobilityProblem(unit, kind) {
   return actionsLeft(unit) ? null : 'No actions left';
 }
 
-export function tacticalProblem(unit) {
+/** Why a unit can't take a Tactical action now, or null. Name one of its own to check that one too. */
+export function tacticalProblem(unit, tactical) {
   if (unit.conditions.stunned) return 'Stunned';
   if (unit.used.tactical) return 'Tactical action already used';
+  const source = unit.weapons[tactical?.weapon];
+  if (source?.lost) return `${source.name} is out of action`;
+  if (source?.charges === 0) return `${source.name} is out of charges`;
   return actionsLeft(unit) ? null : 'No actions left';
 }
 
@@ -131,16 +135,16 @@ export const lockedOn = (battle, unit) => unit.locks.map((id) => findUnit(battle
  * The number a target makes you beat, the chance to hit it, and the damage.
  * `from` is where the shot comes from, and `spec` is the damage before changes.
  */
-function shotAt(battle, unit, weapon, target, from, spec, { roll: bonus = 0, damage: extra = 0 }) {
+function shotAt(battle, unit, weapon, target, from, spec, { roll: bonus = 0, damage: extra = 0 }, minimum = 0) {
   const player = unit.side === 'player';
   const sides = player ? 20 : 100;
   // Accuracy points are 5% each, which is 1 on a d20 or 5 on a d100.
-  const points = unit.accuracy + (unit.locks.includes(target.id) ? battle.rules.lockOnBonus : 0);
+  const points = unit.accuracy + weapon.accuracy + (unit.locks.includes(target.id) ? battle.rules.lockOnBonus : 0);
   const accuracy = points * (player ? 1 : 5) + bonus;
   const partial = !weapon.melee && inPartialCover(battle, from, target.hex);
   const evasion = target.evasion + (partial ? battle.rules.partialCoverEvasion : 0);
   const needed = (player ? evasion / 5 : evasion) - accuracy;
-  const change = { extra, resist: target[RESISTS[weapon.type]] ?? 0, explosive: weapon.type === 'Explosive' };
+  const change = { extra, resist: target[RESISTS[weapon.type]] ?? 0, explosive: weapon.type === 'Explosive', minimum };
   const { dice, sides: faces, add } = parseDamage(spec);
   const span = (hit) => {
     const [low, high] = [dice, dice * faces].map((n) => damageDone(n + add, change, hit));
@@ -154,10 +158,40 @@ function shotAt(battle, unit, weapon, target, from, spec, { roll: bonus = 0, dam
   };
 }
 
-/** A hit deals at least 1. Explosives that are evaded still deal half, rounded down. */
-function damageDone(base, { extra, resist, explosive }, hit) {
-  if (hit) return Math.max(1, base + extra - resist);
+/**
+ * Armor and resistances can stop a hit completely, unless the weapon has a
+ * Minimum. Explosives that are evaded still deal half, rounded down.
+ */
+function damageDone(base, { extra, resist, explosive, minimum }, hit) {
+  if (hit) return Math.max(minimum, base + extra - resist);
   return explosive ? Math.max(0, Math.floor((base + extra) / 2) - resist) : 0;
+}
+
+/** Why a unit can't use a weapon now, whatever it aims at, or null. */
+function weaponProblem(unit, weaponIndex, reaction = false) {
+  const weapon = unit.weapons[weaponIndex];
+  const fired = reaction ? 0 : unit.fired[weaponIndex];
+  if (unit.conditions.stunned) return `${unit.name} is Stunned`;
+  if (weapon.lost) return `${weapon.name} is out of action`;
+  if (isJammed(unit, weapon)) return `${unit.name} is Jammed, so it can only use kinetic melee weapons`;
+  if (!weapon.damage.length) return `${weapon.name} has no attack`;
+  if (fired >= weapon.damage.length) return `${weapon.name} has already been used this turn`;
+  if (!reaction && !fired && !actionsLeft(unit)) return `${unit.name} has no actions left`;
+  return !fired && weapon.charges === 0 ? `${weapon.name} is out of charges` : null;
+}
+
+/** Why a weapon can't reach a spot, or null. A spot is a unit, or { hex, name } for an empty hex. */
+function reachProblem(battle, unit, weapon, spot, range) {
+  const homing = weapon.tags.includes('Homing');
+  const indirect = homing || weapon.tags.includes('Arcing');
+  // A Homing shot flies around cover, so its range is the length of that path. An Arcing shot goes over.
+  const direct = distance(unit.hex, spot.hex);
+  const away = homing && direct && direct <= range && battle.map.cover.length
+    ? reachable(battle.map, unit.hex, range, new Set(battle.map.cover)).get(key(spot.hex))?.cost ?? Infinity : direct;
+  if (indirect && !detects(battle, unit, spot)) return `${unit.name} hasn't picked up ${spot.name}`;
+  if (!indirect && direct <= range && !canSee(battle, unit.hex, spot.hex)) return `${unit.name} can't see ${spot.name}`;
+  if (away === Infinity) return `${weapon.name} can't reach ${spot.name} around the cover`;
+  return away > range ? `${spot.name} is ${plural(away, 'hex')} away, and ${weapon.name} reaches ${range}` : null;
 }
 
 /**
@@ -170,28 +204,32 @@ function damageDone(base, { extra, resist, explosive }, hit) {
 export function previewAttack(battle, unit, weaponIndex, target, adjust = {}, reaction = false) {
   const weapon = unit.weapons[weaponIndex];
   const range = weapon.range + (adjust.range ?? 0);
-  const homing = weapon.tags.includes('Homing');
-  const indirect = homing || weapon.tags.includes('Arcing');
-  // A Homing shot flies around cover, so its range is the length of that path. An Arcing shot goes over.
-  const direct = distance(unit.hex, target.hex);
-  const away = homing && direct && direct <= range && battle.map.cover.length
-    ? reachable(battle.map, unit.hex, range, new Set(battle.map.cover)).get(key(target.hex))?.cost ?? Infinity : direct;
   const spec = weapon.damage[reaction ? 0 : Math.min(unit.fired[weaponIndex], weapon.damage.length - 1)] ?? 0;
-  let problem = null;
-  if (unit.conditions.stunned) problem = `${unit.name} is Stunned`;
-  else if (isJammed(unit, weapon)) problem = `${unit.name} is Jammed, so it can only use kinetic melee weapons`;
-  else if (!weapon.damage.length) problem = `${weapon.name} has no attack`;
-  else if (!reaction && unit.fired[weaponIndex] >= weapon.damage.length) problem = `${weapon.name} has already been used this turn`;
-  else if (!reaction && unit.fired[weaponIndex] === 0 && !actionsLeft(unit)) problem = `${unit.name} has no actions left`;
-  else if ((reaction || unit.fired[weaponIndex] === 0) && weapon.charges === 0) problem = `${weapon.name} is out of charges`;
-  else if (target.side === unit.side) problem = `${target.name} is on the same side`;
-  else if (!alive(target)) problem = `${target.name} is already destroyed`;
-  else if (weapon.melee && target.flying) problem = `${target.name} is flying, out of melee reach`;
-  else if (indirect && !detects(battle, unit, target)) problem = `${unit.name} hasn't picked up ${target.name}`;
-  else if (!indirect && direct <= range && !canSee(battle, unit.hex, target.hex)) problem = `${unit.name} can't see ${target.name}`;
-  else if (away === Infinity) problem = `${weapon.name} can't reach ${target.name} around the cover`;
-  else if (away > range) problem = `${target.name} is ${plural(away, 'hex')} away, and ${weapon.name} reaches ${range}`;
-  return { problem, ...shotAt(battle, unit, weapon, target, unit.hex, spec, adjust) };
+  const targetProblem = () => {
+    if (target.side === unit.side) return `${target.name} is on the same side`;
+    if (!alive(target)) return `${target.name} is already destroyed`;
+    if (weapon.melee && target.flying) return `${target.name} is flying, out of melee reach`;
+    return reachProblem(battle, unit, weapon, target, range);
+  };
+  const problem = weaponProblem(unit, weaponIndex, reaction) ?? targetProblem();
+  return { problem, ...shotAt(battle, unit, weapon, target, unit.hex, spec, adjust, weapon.minimum) };
+}
+
+/**
+ * Aim a Burst weapon at an empty hex, to catch whoever is around it. `hits`
+ * lists them as { target, shot }, all for falloff damage. Homing needs an enemy.
+ */
+export function previewBlast(battle, unit, weaponIndex, hex, adjust = {}) {
+  const weapon = unit.weapons[weaponIndex];
+  const hexProblem = () => {
+    if (!weapon.burst || weapon.tags.includes('Homing')) return `${weapon.name} has to target an enemy`;
+    if (!onMap(battle.map, hex)) return 'That hex is off the map';
+    if (battle.map.cover.includes(key(hex))) return 'Full cover is in that hex';
+    if (battle.units.some((u) => alive(u) && sameHex(u.hex, hex))) return 'A unit is standing there';
+    return reachProblem(battle, unit, weapon, { name: 'that hex', hex }, weapon.range + (adjust.range ?? 0));
+  };
+  const problem = weaponProblem(unit, weaponIndex) ?? hexProblem();
+  return { problem, hits: problem ? [] : burstTargets(battle, unit, weaponIndex, { id: null, hex }, adjust) };
 }
 
 /**
@@ -233,16 +271,22 @@ function makeUnit(stats, extra) {
     accuracy: stats.accuracy ?? 0,
     overboost: stats.overboost ?? 0,
     overboostEvery: stats.overboostEvery ?? 3,
+    license: stats.licenseLevel ?? stats.license ?? 1,
+    unique: Boolean(stats.unique),
+    failed: false, // a player's or Unique mech can survive 0 Durability once
     cooldown: 0, // the d6: Overboost is ready again at 0
     targeting: stats.targeting ?? 1,
     scanning: stats.scanning ?? 0,
     reacted: 0, // the last round it made an Opportunity attack
     locks: [],
     conditions: {},
-    tactical: structuredClone(stats.tactical ?? []),
-    weapons: weapons.map(({ name, type, range, melee, damage, effect, tags, limited, opportunity, spread, burst, falloff }) => ({
+    // Equipment such as a shield is mounted like a weapon, but used as a Tactical action.
+    tactical: structuredClone([...(stats.tactical ?? []), ...weapons.flatMap((w, i) => (w.tactical ? [{ name: w.name, text: w.effect, ...w.tactical, weapon: i }] : []))]),
+    boosts: [], // temporary stats, until the start of its next turn
+    weapons: weapons.map(({ name, type, range, melee, damage, effect, tags, limited, opportunity, spread, burst, falloff, minimum, accuracy, inflicts, unarmed }) => ({
       name, type, range, melee: Boolean(melee), damage: [...damage], effect: effect ?? '', tags: tags ?? [], opportunity: opportunity ?? null, spread: spread ?? null,
       burst: burst ?? null, falloff: falloff ?? null, limited: limited ?? null, charges: limited ?? null,
+      minimum: minimum ?? 0, accuracy: accuracy ?? 0, inflicts: inflicts ?? null, unarmed: Boolean(unarmed), lost: false,
     })),
     ...extra,
     ...freshTurn({ weapons }),
@@ -267,10 +311,11 @@ export function createBattle(game, { players, blocks, cols = 15, rows = 11, seed
     const u = assemble(game, build);
     if (!u.legal) throw new Error(`${u.name} isn't a legal build: ${u.problems[0]}`);
     const group = `player-${groups.length + 1}`;
-    const describe = ({ name, text }) => ({ name, text });
+    // Systems are free actions the simulator can't play out yet, so they stay with the bonuses to apply by hand.
+    const describe = ({ name, text, systems }) => ({ name, text: systems ? `Systems - ${text}` : text });
     const bonuses = u.bonuses.filter((b) => b.active && !b.effects);
     const notes = [...bonuses.filter((b) => !b.tactical), ...u.traits].map(describe);
-    const unarmed = { name: 'Unarmed', type: 'Kinetic', range: 1, melee: true, damage: [rules.unarmedDamage] };
+    const unarmed = { name: 'Unarmed', type: 'Kinetic', range: 1, melee: true, damage: [rules.unarmedDamage], unarmed: true };
     groups.push({ id: group, name: u.name, side: 'player', rolls: [] });
     units.push(makeUnit({ ...u, weapons: [...u.weapons, unarmed], tactical: bonuses.filter((b) => b.tactical).map(describe) }, { id: group, group, side: 'player', notes }));
   }
@@ -337,6 +382,10 @@ function rollOrder(battle) {
 
 function beginTurn(battle) {
   const group = actingGroup(battle);
+  for (const u of unitsIn(battle, group)) {
+    for (const { stat, add } of u.boosts) u[stat] -= add;
+    u.boosts = [];
+  }
   for (const u of unitsIn(battle, group)) Object.assign(u, freshTurn(u), { cooldown: Math.max(0, u.cooldown - 1) });
   battle.log.push({ kind: 'turn', side: group.side, text: `Round ${battle.round}: ${group.name}` });
 }
@@ -389,6 +438,57 @@ export function pendingOffers(battle) {
   return opportunities(battle, findUnit(battle, battle.pending.unit), findUnit(battle, battle.pending.unit).hex, battle.pending.path[0]).filter((o) => !battle.pending.passed.includes(o.unit));
 }
 
+/** Deal damage. Follow it with settle(), once everyone caught in the same attack has taken theirs. */
+const hurt = (unit, damage) => { unit.durability = Math.max(0, unit.durability - damage); };
+
+const canFail = (unit) => unit.side === 'player' || unit.unique;
+
+/**
+ * Pick two working weapon systems by dice. Each has a number, in mount order,
+ * on the smallest die that fits them all. Roll until two different ones come up.
+ */
+function pickLost(battle, unit) {
+  const working = unit.weapons.filter((w) => w.damage.length && !w.unarmed && !w.lost);
+  if (working.length <= 2) return { lost: working, how: '' };
+  const sides = [6, 8, 10, 12, 20].find((n) => n >= working.length) ?? working.length;
+  const rolls = [];
+  const lost = new Set();
+  while (lost.size < 2) {
+    rolls.push(roll(battle, sides));
+    if (working[rolls.at(-1) - 1]) lost.add(working[rolls.at(-1) - 1]);
+  }
+  return { lost: [...lost], how: ` (d${sides}: ${rolls.join(', ')})` };
+}
+
+/**
+ * What happens to units that just dropped to 0 Durability. Most enemies are
+ * destroyed. A player's or Unique enemy's mech rolls a d10 the first time. On a 10 it explodes. Otherwise it
+ * loses two weapon systems and carries on with License level + 1 Durability.
+ * The second time it always explodes, which can bring down others in turn.
+ */
+function settle(battle, units) {
+  const queue = units.filter((u) => !alive(u) && canFail(u));
+  while (queue.length) {
+    const unit = queue.shift();
+    const die = unit.failed ? null : roll(battle, 10);
+    if (die !== null && die < 10) {
+      const { lost, how } = pickLost(battle, unit);
+      for (const w of lost) w.lost = true;
+      Object.assign(unit, { failed: true, durability: unit.license + 1 });
+      battle.log.push({ kind: 'hit', side: unit.side, text: `${unit.name} is failing: d10 ${die}. It ${lost.length ? `lost ${lost.map((w) => w.name).join(' and ')}${how}, and ` : ''}is back to ${unit.durability} Durability` });
+      continue;
+    }
+    const total = Array.from({ length: unit.license }, () => roll(battle, 12)).reduce((a, b) => a + b, 0);
+    battle.log.push({ kind: 'hit', side: unit.side, text: `${unit.name} exploded${die ? ` on a d10 of ${die}` : ''}, for ${total} damage (${unit.license}d12)` });
+    for (const u of battle.units.filter((x) => alive(x) && distance(x.hex, unit.hex) <= battle.rules.explosionBurst)) {
+      const damage = Math.max(0, total - u.explosiveRes);
+      hurt(u, damage);
+      battle.log.push({ kind: damage ? 'hit' : 'miss', side: unit.side, text: `The explosion hit ${u.name} for ${damage}${alive(u) ? '' : canFail(u) ? ', down to 0' : ', destroyed'}` });
+      if (!alive(u) && canFail(u)) queue.push(u);
+    }
+  }
+}
+
 /**
  * Attack with one weapon. A Spread weapon hits everyone in its triangle: one
  * damage roll for all of them, and an attack roll for each. `group` names the
@@ -410,19 +510,37 @@ function strike(battle, unit, weaponIndex, target, { adjust, group, reaction = f
   const base = rolls.reduce((x, y) => x + y, add);
   const label = `${reaction ? 'Opportunity: ' : ''}${unit.name} used ${weapon.name}`;
   if (dice) battle.log.push({ kind: 'roll', side: unit.side, text: `${label} and rolled ${base} for damage (${main.spec})` });
+  resolve(battle, unit, weapon, targets, label, (shot) => (shot.spec === main.spec ? base : shot.spec));
+}
+
+/** Throw a Burst weapon at an empty hex. */
+function blast(battle, unit, weaponIndex, hex, adjust) {
+  const weapon = unit.weapons[weaponIndex];
+  const { problem, hits } = previewBlast(battle, unit, weaponIndex, hex, adjust);
+  if (problem) throw new Error(problem);
+  const label = `${unit.name} used ${weapon.name}`;
+  battle.log.push({ kind: 'roll', side: unit.side, text: `${label} on an empty hex${hits.length ? '' : ' and caught nobody'}` });
+  resolve(battle, unit, weapon, hits, label, (shot) => shot.spec);
+}
+
+/** Roll to hit each target, then deal the damage, conditions and anything that follows from them. */
+function resolve(battle, unit, weapon, targets, label, damageOf) {
   for (const { target: t, shot } of targets) {
     const die = roll(battle, shot.sides);
     const hit = die > shot.needed;
-    const damage = damageDone(shot.spec === main.spec ? base : shot.spec, shot.change, hit);
-    t.durability = Math.max(0, t.durability - damage);
+    const damage = damageDone(damageOf(shot), shot.change, hit);
+    hurt(t, damage);
+    const inflicts = hit && weapon.inflicts && alive(t) ? weapon.inflicts : null;
+    if (inflicts) t.conditions[inflicts] = true;
     const total = shot.accuracy ? `${die} ${shot.accuracy < 0 ? '-' : '+'} ${Math.abs(shot.accuracy)} = ${die + shot.accuracy}` : die;
     const percent = `Evasion ${shot.evasion}%${shot.partial ? ' with partial cover' : ''}`;
     const evasion = unit.side === 'player' ? `${shot.evasion / 5} (${percent})` : percent;
     battle.log.push({
       kind: damage ? 'hit' : 'miss', side: unit.side,
-      text: `${label} on ${t.name}: d${shot.sides} ${total} against ${evasion}, ${hit ? `hit for ${damage}` : damage ? `evaded, but takes ${damage}` : 'missed'}${damage && !alive(t) ? ', destroyed' : ''}`,
+      text: `${label} on ${t.name}: d${shot.sides} ${total} against ${evasion}, ${hit && !damage ? `hit, but its ${STAT_NAMES[RESISTS[weapon.type]]} stopped all the damage` : hit ? `hit for ${damage}` : damage ? `evaded, but takes ${damage}` : 'missed'}${damage && !alive(t) ? (canFail(t) ? ', down to 0' : ', destroyed') : ''}${inflicts ? `, ${CONDITIONS[inflicts][0]}` : ''}`,
     });
   }
+  settle(battle, targets.map((x) => x.target));
 }
 
 const ACTIONS = {
@@ -530,7 +648,7 @@ const ACTIONS = {
   tactical(battle, { unit: id, index, to }) {
     const unit = ready(battle, id);
     const tactical = unit.tactical[index];
-    const problem = tacticalProblem(unit);
+    const problem = tacticalProblem(unit, tactical);
     if (problem) throw new Error(problem);
     if (!tactical) throw new Error('Choose a Tactical action');
     let result = `${unit.name} used ${tactical.name}`;
@@ -544,15 +662,24 @@ const ACTIONS = {
       for (const u of holders) u.locks = u.locks.filter((x) => x !== id);
       result += holders.length ? ` and cleared Lock On from ${holders.map((u) => u.name).join(', ')}` : ', but nothing was Locked On to it';
     }
+    if (tactical.kind === 'boost') {
+      unit[tactical.stat] += tactical.add;
+      unit.boosts.push({ stat: tactical.stat, add: tactical.add });
+      result += ` and gained ${tactical.add} ${STAT_NAMES[tactical.stat]} until its next turn`;
+    }
+    const source = unit.weapons[tactical.weapon];
+    if (source?.charges) source.charges--;
     unit.used.tactical = tactical.name;
     battle.log.push({ kind: 'tactical', side: unit.side, text: result });
   },
 
-  attack(battle, { unit: id, weapon, target: targetId, adjust, group }) {
+  /** Attack an enemy, or give a `hex` instead of a `target` to throw a Burst weapon at an empty one. */
+  attack(battle, { unit: id, weapon, target: targetId, hex, adjust, group }) {
     const unit = ready(battle, id);
     const target = findUnit(battle, targetId);
-    if (!unit.weapons[weapon] || !target) throw new Error('Choose a weapon and a target');
-    strike(battle, unit, weapon, target, { adjust, group });
+    if (!unit.weapons[weapon] || !(target || hex)) throw new Error('Choose a weapon and a target');
+    if (target) strike(battle, unit, weapon, target, { adjust, group });
+    else blast(battle, unit, weapon, hex, adjust);
     const used = unit.weapons[weapon];
     if (unit.fired[weapon] === 0) { // a weapon's extra attacks are part of the same action
       unit.used.weapons++;
@@ -561,13 +688,14 @@ const ACTIONS = {
     unit.fired[weapon]++;
   },
 
-  /** GM control: set a unit's Durability by hand. */
+  /** GM control: set a unit's Durability by hand. At 0, the usual rules follow. */
   setDurability(battle, { unit: id, value }) {
     const unit = findUnit(battle, id);
     if (!Number.isFinite(value) || value < 0) throw new Error('Durability must be 0 or more');
     if (value > 0 && !alive(unit) && occupied(battle, unit).has(key(unit.hex))) throw new Error(`Move ${unit.name} to a free hex first`);
     battle.log.push({ kind: 'gm', text: `GM set ${unit.name} to ${value} Durability (was ${unit.durability})` });
     unit.durability = value;
+    settle(battle, [unit]);
   },
 
   /** GM control: put a condition on a unit, or take it off. */
