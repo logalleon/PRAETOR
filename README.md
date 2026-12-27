@@ -62,11 +62,35 @@ A bonus or weapon can carry an `effects` list, which is what changes the numbers
 
 `stat` is one of `durability`, `armor`, `heatRes`, `explosiveRes`, `electricRes`, `accuracy`, `targeting`, `scanning`, `overboostEvery`, `movement`, `evasion`, `underweight` or `damage`. A `damage` effect also needs `sizes`, such as `["Light"]`. Adding `"when": "underweight"` applies it only while a slot is underweight.
 
-A bonus with `"systems": true` is a Systems action, which is free and shown as "Systems - " before its text. One with `"tactical": true` costs a Tactical action in combat. A weapon or enemy attack can have `"limited": 2` for two charges, `"opportunity": 1` or `2`, `"spread": 2`, and `"tags": ["Homing"]` or `["Arcing"]`. `"burst": 1` with `"falloff": 2` deals 2 damage to every other unit within 1 hex of the target. `"minimum": 1` means a hit always deals at least 1, `"accuracy": 2` adds 10% to that weapon's attacks, and `"inflicts": "jammed"` (or `stunned`, `immobilized`) puts that condition on a target it hits.
+A weapon or enemy attack can have `"limited": 2` for two charges, `"opportunity": 1` or `2`, `"spread": 2`, and `"tags": ["Homing"]` or `["Arcing"]`. `"burst": 1` with `"falloff": 2` deals 2 damage to every other unit within 1 hex of the target. `"minimum": 1` means a hit always deals at least 1, `"accuracy": 2` adds 10% to that weapon's attacks, and `"inflicts": "jammed"` (or `stunned`, `immobilized`) puts that condition on a target it hits.
 
 A Head can have `"accuracy"`, and any part can have `"evasion"`, which adds to the Mobility part's.
 
 Equipment such as a shield goes in the weapons list with no damage and a `tactical` entry. `{ "kind": "boost", "stat": "armor", "add": 1 }` gives 1 Armor until the unit's next turn.
+
+### Role bonus types
+
+Each Role bonus has a `type`, which says when it applies and what else it needs.
+
+| `type` | When it applies | Extra fields |
+|---|---|---|
+| `passive` | Always | `effects`, if it changes numbers |
+| `conditional` | While something is true, such as "if you didn't move" | |
+| `triggered` | At a certain moment, such as "when you hit" | |
+| `systems` | A free action, once per turn. Shown as "Systems - " before its text | `action` |
+| `tactical` | Costs a Tactical action | `action`, the same as an enemy's `tactical` entry, if the simulator can play it |
+| `upgrade` | Improves another bonus of the same part | `of`, that bonus's name, and `set` for a new `range` or `targets` |
+
+The simulator plays `systems` and `tactical` bonuses, and `passive` and `upgrade` ones that have data. It lists the rest for you to apply by hand.
+
+A Systems `action` is one of these:
+
+```json
+{ "kind": "boost", "side": "ally", "range": 3, "stat": "evasion", "add": 10, "lasts": "yourNextTurn" }
+{ "kind": "pull", "side": "any", "range": 3, "distance": 1 }
+```
+
+`side` is `ally`, `enemy` or `any`. A boost can be negative, and its `stat` can be `evasion`, `movement`, `armor` or a resistance. It `lasts` until `yourNextTurn`, through `theirNextTurn`, or for the `nextAttack` against the target. Add `"targets": 2` to allow two targets a turn.
 
 ### Enemies
 
@@ -82,7 +106,7 @@ Conditional effects such as "if you haven't moved" are not applied automatically
 
 - `createBattle(game, setup)` makes a battle from builds and enemy blocks.
 - `act(battle, action)` returns the battle after one action, or throws an error that says why it isn't allowed. It never changes the battle you pass in.
-- `actionsLeft`, `moveOptions`, `overboostOptions`, `disengageOptions`, `spreadOptions`, `previewAttack` and `previewBlast` tell you what a unit can do and its odds.
+- `actionsLeft`, `moveOptions`, `overboostOptions`, `disengageOptions`, `systemsTargets`, `spreadOptions`, `previewAttack` and `previewBlast` tell you what a unit can do and its odds.
 
 When a move provokes an Opportunity attack, the battle stops with `battle.pending` set. Answer it with an `opportunity` or `pass` action. `pendingOffers(battle)` lists the choices.
 

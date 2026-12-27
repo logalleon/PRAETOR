@@ -34,7 +34,8 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 - [ ] Which player weapons should be Limited, and which frames shorten the Overboost cooldown, Disrupt or Resupply? None do yet.
 - [ ] Which player Cores have Electric Resistance, and which weapons deal electric damage? None do yet.
 - [ ] Review the proposed Role bonuses against the new turn. A third weapon now adds choice, not damage, because a turn fires two at most.
-- [ ] Can enemies have Systems too?
+- [ ] Review the type given to each Role bonus, and the Systems assumptions in DECISIONS.md.
+- [ ] Can enemies have Systems too? The enemy logic would need to learn to use them.
 - [ ] Can an enemy be a full Praetor build?
 - [ ] Can blocks be formed or joined mid-fight, for example by reinforcements?
 
@@ -48,7 +49,7 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 - [x] Minimum damage, zero Durability, weapons that inflict conditions, and grenades at empty hexes
 - [ ] Piercing, for railguns
 - [ ] Ceilings, which stop Homing and Arcing
-- [ ] Design types for bonuses, in TypeScript, then play out **Systems** actions in the simulator
+- [x] Types for Role bonuses, and **Systems** actions in the simulator
 - [x] Convert the code to TypeScript, with Vite
 - [ ] Structured versions of conditional effects, such as "if you haven't moved" or "the target is Jammed". For now you apply them with the attack adjustments and the GM controls.
 - [x] Enemy logic that follows ENEMY_STYLES.md

@@ -86,6 +86,7 @@
         {
           "count": 2,
           "name": "Light systems specialization",
+          "type": "passive",
           "text": "Choose one Light weapon on your Praetor. Its base damage goes up by 1.",
           "effects": [
             {
@@ -100,6 +101,7 @@
         {
           "count": 4,
           "name": "Synchronized micro-thruster cooling",
+          "type": "passive",
           "text": "Your base evasion goes up by 10%.",
           "effects": [
             {
@@ -129,11 +131,13 @@
         {
           "count": 2,
           "name": "Interpose",
+          "type": "triggered",
           "text": "Once per round, when an ally within 2 hexes is hit, you may take that hit instead."
         },
         {
           "count": 4,
           "name": "Layered plate",
+          "type": "passive",
           "text": "Every hit against you deals 1 less damage, after Armor and resistances."
         }
       ]
@@ -157,6 +161,7 @@
         {
           "count": 2,
           "name": "Fire-control priority",
+          "type": "passive",
           "text": "Choose one Medium or Heavy weapon on your Praetor. Its base damage goes up by 1.",
           "effects": [
             {
@@ -172,6 +177,7 @@
         {
           "count": 4,
           "name": "Full release",
+          "type": "triggered",
           "text": "Once every 3 turns, one of your attacks deals 4 extra damage."
         }
       ]
@@ -195,13 +201,27 @@
         {
           "count": 2,
           "name": "Shared telemetry",
+          "type": "systems",
           "text": "Once per turn, give an ally within 3 hexes +10% evasion until your next turn.",
-          "systems": true
+          "action": {
+            "kind": "boost",
+            "side": "ally",
+            "range": 3,
+            "stat": "evasion",
+            "add": 10,
+            "lasts": "yourNextTurn"
+          }
         },
         {
           "count": 4,
           "name": "Full choir",
-          "text": "Shared telemetry reaches 5 hexes and affects two allies."
+          "type": "upgrade",
+          "text": "Shared telemetry reaches 5 hexes and affects two allies.",
+          "of": "Shared telemetry",
+          "set": {
+            "range": 5,
+            "targets": 2
+          }
         }
       ]
     },
@@ -246,11 +266,13 @@
         {
           "count": 2,
           "name": "Painted target",
+          "type": "triggered",
           "text": "Once per turn, choose an enemy you hit. The next ally to hit it deals 1 extra damage."
         },
         {
           "count": 4,
           "name": "Resonance lock",
+          "type": "conditional",
           "text": "Allies attacking your painted target ignore 10% of its evasion."
         }
       ]
@@ -279,12 +301,15 @@
         {
           "count": 2,
           "name": "Second guess",
+          "type": "triggered",
           "text": "Once per combat, reroll one of your evasion rolls."
         },
         {
           "count": 4,
           "name": "Third guess",
-          "text": "Use Second guess once every 3 turns instead."
+          "type": "upgrade",
+          "text": "Use Second guess once every 3 turns instead.",
+          "of": "Second guess"
         }
       ]
     },
@@ -305,6 +330,7 @@
         {
           "count": 2,
           "name": "Slipstream",
+          "type": "conditional",
           "text": "After you Overboost, gain +10% evasion until your next turn."
         }
       ]
@@ -326,6 +352,7 @@
         {
           "count": 2,
           "name": "Threat triage",
+          "type": "triggered",
           "text": "The first hit against you each round deals 1 less damage."
         }
       ]
@@ -347,6 +374,7 @@
         {
           "count": 2,
           "name": "Extended lock",
+          "type": "passive",
           "text": "Your Medium and Heavy ranged weapons gain 1 range."
         }
       ]
@@ -368,8 +396,16 @@
         {
           "count": 2,
           "name": "Soft jam",
+          "type": "systems",
           "text": "Once per turn, choose an enemy within 6 hexes. It loses 10% evasion against the next attack.",
-          "systems": true
+          "action": {
+            "kind": "boost",
+            "side": "enemy",
+            "range": 6,
+            "stat": "evasion",
+            "add": -10,
+            "lasts": "nextAttack"
+          }
         }
       ]
     },
@@ -410,6 +446,7 @@
         {
           "count": 2,
           "name": "Hot read",
+          "type": "conditional",
           "text": "Your energy weapons deal 1 extra damage to targets within 3 hexes."
         }
       ]
@@ -436,6 +473,7 @@
         {
           "count": 2,
           "name": "Already moving",
+          "type": "triggered",
           "text": "When an attack misses you, you may move 1 hex."
         }
       ]
@@ -459,6 +497,7 @@
         {
           "count": 2,
           "name": "Hollow-forged",
+          "type": "passive",
           "text": "Your Underweight goes up by 1 while at least one slot is underweight.",
           "effects": [
             {
@@ -489,6 +528,7 @@
         {
           "count": 2,
           "name": "Shield wall",
+          "type": "conditional",
           "text": "Hits against allies adjacent to you deal 1 less damage."
         }
       ]
@@ -513,6 +553,7 @@
         {
           "count": 2,
           "name": "Ripple fire",
+          "type": "triggered",
           "text": "Once per turn, if two of your weapons hit the same target, the second deals 1 extra damage."
         }
       ]
@@ -537,6 +578,7 @@
         {
           "count": 2,
           "name": "Static bite",
+          "type": "triggered",
           "text": "Once per turn, when you hit with a Light weapon, the target loses 1 movement on its next turn."
         }
       ]
@@ -582,6 +624,7 @@
         {
           "count": 2,
           "name": "Follow-through",
+          "type": "triggered",
           "text": "When you destroy an enemy, you may move 1 hex."
         }
       ]
@@ -613,6 +656,7 @@
         {
           "count": 2,
           "name": "Pass through",
+          "type": "passive",
           "text": "You may Overboost through hexes that enemies occupy."
         }
       ]
@@ -634,6 +678,7 @@
         {
           "count": 2,
           "name": "Spring step",
+          "type": "passive",
           "text": "You may jump over obstacles and units while moving or Overboosting."
         }
       ]
@@ -655,6 +700,7 @@
         {
           "count": 2,
           "name": "Dug in",
+          "type": "conditional",
           "text": "If you didn't move on your turn, gain 1 Armor until your next turn. You can't be pushed."
         }
       ]
@@ -676,6 +722,7 @@
         {
           "count": 2,
           "name": "Shoot and scoot",
+          "type": "triggered",
           "text": "Once per turn, after you attack, you may move 1 hex."
         }
       ]
@@ -697,8 +744,16 @@
         {
           "count": 2,
           "name": "Lead the way",
+          "type": "systems",
           "text": "Once per turn, an ally within 3 hexes gains 1 movement on its next turn.",
-          "systems": true
+          "action": {
+            "kind": "boost",
+            "side": "ally",
+            "range": 3,
+            "stat": "movement",
+            "add": 1,
+            "lasts": "theirNextTurn"
+          }
         }
       ]
     },
@@ -739,6 +794,7 @@
         {
           "count": 2,
           "name": "Draft",
+          "type": "conditional",
           "text": "If you moved 4 or more hexes this turn, gain +10% evasion until your next turn."
         }
       ]
@@ -765,8 +821,14 @@
         {
           "count": 2,
           "name": "Anchor line",
+          "type": "systems",
           "text": "Once per turn, pull an ally or enemy within 3 hexes 1 hex toward you.",
-          "systems": true
+          "action": {
+            "kind": "pull",
+            "side": "any",
+            "range": 3,
+            "distance": 1
+          }
         }
       ]
     }
