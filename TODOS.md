@@ -49,9 +49,11 @@ Settled rules are in [DECISIONS.md](DECISIONS.md). Move an answer there once it 
 - [ ] Piercing, for railguns
 - [ ] Ceilings, which stop Homing and Arcing
 - [ ] Design types for bonuses, in TypeScript, then play out **Systems** actions in the simulator
-- [ ] Decide whether to convert the existing code to TypeScript. It has no build step today.
+- [x] Convert the code to TypeScript, with Vite
 - [ ] Structured versions of conditional effects, such as "if you haven't moved" or "the target is Jammed". For now you apply them with the attack adjustments and the GM controls.
-- [ ] Enemy logic that follows ENEMY_STYLES.md, once Logan has reviewed it
+- [x] Enemy logic that follows ENEMY_STYLES.md
+- [ ] Stealth missions, much later
+- [ ] Adjust the styles once Logan has reviewed them
 - [ ] More terrain, once its rules are decided
 - [ ] Save and reload named encounters
-- [ ] Run a fight many times without the page, to test what makes a fight fair (needs enemy logic)
+- [ ] Run a fight many times without the page, to test what makes a fight fair (the enemy logic can play both sides, but its styles aren't meant for players)

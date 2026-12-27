@@ -1,20 +1,22 @@
-import test from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { createServer } from '../sandbox/server.js';
+import { dataApi } from '../sandbox/data-api.ts';
 
-test('the server loads, saves and protects the data files', async (t) => {
+test('the server loads, saves and protects the data files', async ({ onTestFinished }) => {
   const dir = await mkdtemp(path.join(tmpdir(), 'praetor-'));
   await cp(new URL('../data', import.meta.url), dir, { recursive: true });
-  const server = createServer(dir);
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  t.after(async () => { server.close(); await rm(dir, { recursive: true }); });
-  const base = `http://127.0.0.1:${server.address().port}`;
+  const api = dataApi(dir);
+  const server = http.createServer((req, res) => api(req, res, () => res.writeHead(404).end()));
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  onTestFinished(async () => { server.close(); await rm(dir, { recursive: true }); });
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const get = async () => (await fetch(`${base}/api/data`)).json();
-  const put = (body, type = 'application/json') => fetch(`${base}/api/game`, { method: 'PUT', headers: { 'Content-Type': type }, body: JSON.stringify(body) });
+  const put = (body: unknown, type = 'application/json') => fetch(`${base}/api/game`, { method: 'PUT', headers: { 'Content-Type': type }, body: JSON.stringify(body) });
 
   const { game } = await get();
   const edited = structuredClone(game.data);

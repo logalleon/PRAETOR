@@ -4,6 +4,8 @@
 
 A style says how an enemy behaves. A GM can use it as a quick guide, and the simulator's enemy logic will follow it. An enemy has one style, separate from its stats, so the same UCAM can be a Ravager in one fight and a Hunter in the next.
 
+The simulator's side of each style is a few numbers in [sandbox/enemy-styles.ts](sandbox/enemy-styles.ts). Editing this file alone doesn't change how the enemies play, so change both together.
+
 ## Every style
 
 Unless its style says otherwise, an enemy:
@@ -12,6 +14,12 @@ Unless its style says otherwise, an enemy:
 2. Skips targets it can't damage, such as one whose Armor stops the whole hit.
 3. Avoids explosions that would catch its own side.
 4. Breaks ties by picking the closest target.
+
+## Patrols
+
+UCAMs, manned mechs and other smart enemies always know where the players are. Mechs dropping into a warzone get noticed, and long-range sensors pick them up.
+
+Turrets, drones and other simple machines don't. They patrol, or just scan if they can't move, until a player comes within their Scanning range or attacks them. That alerts their whole block, which then follows its style for the rest of the fight. A GM can choose any patrol path. The simulator walks them 3 hexes to each side of where they started.
 
 ## The styles
 
@@ -77,7 +85,7 @@ A Unique enemy has its own paragraph instead of a list. The paragraph says what 
 | Enemy | Style |
 |---|---|
 | Light Kinetic Cannon | Sentinel |
-| Light Mars-Model Kinetic UCAM | Launcher or Hunter |
+| Light Mars-Model Kinetic UCAM | Hunter |
 | Aerial Assault Drone | Swarm |
 | Heavy Vulcan-Model UCAM (draft) | Ravager |
 | Mercury-Model Disruptor UCAM (draft) | Disruptor |

@@ -1078,7 +1078,7 @@
       "explosiveRes": 0,
       "electricRes": 0,
       "targeting": 1,
-      "scanning": null,
+      "scanning": 9,
       "attacks": [
         {
           "name": "Kinetic Rounds",
@@ -1091,7 +1091,9 @@
         }
       ],
       "tactical": [],
-      "note": "Stationary."
+      "note": "Stationary.",
+      "style": "sentinel",
+      "patrols": true
     },
     {
       "id": "ucam",
@@ -1138,7 +1140,8 @@
           "text": "Move 2 without triggering Opportunity weapons."
         }
       ],
-      "note": ""
+      "note": "",
+      "style": "hunter"
     },
     {
       "id": "drone",
@@ -1154,7 +1157,7 @@
       "explosiveRes": 0,
       "electricRes": 0,
       "targeting": 1,
-      "scanning": null,
+      "scanning": 6,
       "attacks": [
         {
           "name": "Light Machine Gun",
@@ -1167,7 +1170,9 @@
         }
       ],
       "tactical": [],
-      "note": ""
+      "note": "",
+      "style": "swarm",
+      "patrols": true
     },
     {
       "id": "ucam-heavy",
@@ -1206,7 +1211,8 @@
       ],
       "tactical": [],
       "note": "",
-      "draft": true
+      "draft": true,
+      "style": "ravager"
     },
     {
       "id": "ucam-disruptor",
@@ -1258,7 +1264,8 @@
         }
       ],
       "note": "",
-      "draft": true
+      "draft": true,
+      "style": "disruptor"
     }
   ]
 }
