@@ -113,7 +113,7 @@ So a turn is at most two actions, with at most one Mobility and one Tactical amo
 
 - **Systems** is a **free action** that comes from Role bonuses. It doesn't use up either of the turn's two actions.
 - It is written with the tag first: "Systems - Once per turn, give an ally within 3 hexes +10% evasion until your next turn."
-- The simulator doesn't play Systems out yet. That waits for a good way to categorize bonuses as types.
+- Every Role bonus has a **type**, which is how the simulator knows what to do with it: Passive, Conditional, Triggered, Systems, Tactical or Upgrade. README.md explains each one.
 
 ## Scanning, Homing, Cover and Flying
 
@@ -307,7 +307,7 @@ Each of these is easy to change. They are not Logan's decisions yet.
 22. **Enemies have a Targeting value too**, 1 unless their stat block says otherwise. Player Heads have proposed Targeting and Scanning values.
 23. **Every Praetor has an unarmed attack** for 1 kinetic damage at range 1, without Opportunity. Enemies don't have one unless it is listed.
 24. **All melee weapons have Opportunity 1.** The Harrier Homing Launcher is the only player weapon with Homing.
-25. **Four proposed Role bonuses are Systems:** Shared telemetry, Soft jam, Lead the way and Anchor line. They used to be Tactical. For now you apply them by hand.
+25. **Four proposed Role bonuses are Systems:** Shared telemetry, Soft jam, Lead the way and Anchor line. They used to be Tactical.
 26. **A Unique enemy counts as License I**, unless its data has a `license` number. That sets its explosion damage and the Durability it returns with. The fight ends when one side has nobody left.
 27. **A mech's explosion has no attack roll**, so it can't be evaded. Explosive Resistance still helps. It can set off other mechs that follow this rule.
 28. **Unarmed attacks and shields aren't weapon systems** that a failing mech can lose. A mech with two or fewer loses them all.
@@ -323,3 +323,14 @@ Each of these is easy to change. They are not Logan's decisions yet.
 35. **The unit closest to a player goes first** in its block, and the others can act in between.
 36. **Enemies take any Opportunity attack that can do damage.**
 37. **Units without a style play as Ravagers.** A Unique enemy uses the style in its stats.
+
+### Systems
+
+38. **Stunned stops Systems, and Jammed doesn't.** They work at any point in the unit's turn, even with no actions left.
+39. **The same bonus doesn't stack on one unit.** Different ones do.
+40. **"Until your next turn" ends when that turn would start**, even if the unit that gave it is destroyed. "On its next turn" lasts to the end of that turn.
+41. **"The next attack" is the next attack roll against the target**, from anyone, hit or miss. A change with no attack to use it on stays.
+42. **Evasion can't go below 0.**
+43. **A pull needs no roll** and takes the straightest free hex toward the puller. It doesn't trigger Opportunity attacks. It can't move a unit into full cover or another unit.
+44. **An enemy has to be seen or within Scanning** to be the target of a Systems action.
+45. **Full choir** lets Shared telemetry be used twice a turn, on two different allies.

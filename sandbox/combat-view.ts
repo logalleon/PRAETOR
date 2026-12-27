@@ -3,13 +3,13 @@
 
 import { assemble } from './engine.ts';
 import {
-  CONDITIONS, act, actingGroup, actionsLeft, alive, burstTargets, createBattle, disengageOptions, findUnit, lockedOn, maybeUnit, missingStats,
-  mobilityProblem, pendingOffers, moveOptions, overboostOptions, previewAttack, previewBlast, spreadOptions, tacticalProblem, unitsIn,
+  CONDITIONS, act, actingGroup, actionsLeft, alive, burstTargets, createBattle, describeBoost, disengageOptions, findUnit, lockedOn, maybeUnit, missingStats,
+  mobilityProblem, pendingOffers, moveOptions, overboostOptions, previewAttack, previewBlast, spreadOptions, systemsProblem, systemsTargets, tacticalProblem, unitsIn,
 } from './combat.ts';
 import { isEnemyChoice, nextAction } from './enemy-logic.ts';
 import { DEFAULT_STYLE, STYLES } from './enemy-styles.ts';
 import { allHexes, key, toCell } from './hex.ts';
-import type { Action, Adjust, Battle, Build, Condition, Enemy, Game, Hex, StyleId, Unit, UnitWeapon } from './types.ts';
+import type { Action, Adjust, Battle, Build, Condition, Enemy, Game, Hex, StyleId, SystemsStat, Unit, UnitWeapon } from './types.ts';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
@@ -17,11 +17,11 @@ const percent = (x: number) => `${Math.round(x * 100)}%`;
 const MAPS: Record<string, [name: string, cols: number, rows: number]> = { small: ['Small', 11, 9], medium: ['Medium', 15, 11], large: ['Large', 21, 15] };
 const STEP_MS = 450; // the pause between automatic enemy actions
 const NO_ADJUST: Required<Adjust> = { roll: 0, damage: 0, range: 0 };
-const STORE = 'praetor-combat-9';
+const STORE = 'praetor-combat-10';
 
 interface Setup { map: string; players: string[]; blocks: { name: string; enemies: string[] }[] }
 /** What a click on the map does: a weapon's index, or one of these. */
-type Mode = number | 'move' | 'overboost' | 'place' | 'cover' | 'lock' | `tactical-${number}`;
+type Mode = number | 'move' | 'overboost' | 'place' | 'cover' | 'lock' | `tactical-${number}` | `systems-${number}`;
 
 /** What the view needs from the page. */
 export interface CombatContext {
@@ -99,7 +99,7 @@ export function createCombatView(ctx: CombatContext) {
     c.history.push(before);
     if (action.type === 'attack') c.adjust = { ...NO_ADJUST };
     if (action.type === 'start' || action.type === 'endTurn') { c.selected = null; c.mode = 'move'; }
-    if (['lockOn', 'tactical', 'overboost'].includes(action.type)) c.mode = 'move';
+    if (['lockOn', 'tactical', 'systems', 'overboost'].includes(action.type)) c.mode = 'move';
     if (!['setDurability', 'setCondition', 'setStyle', 'resupply'].includes(action.type)) pickUnit();
     remember();
     ctx.render();
@@ -212,6 +212,8 @@ export function createCombatView(ctx: CombatContext) {
         options.set(key(h), { risk: Number(hits.some((x) => x.target.side === unit.side)), title: `Catches ${hits.map((x) => x.target.name).join(', ')}` });
       }
     }
+    const systems = systemsIndex(mode);
+    const helped = new Set(unit && canAct && systems !== null ? systemsTargets(battle, unit, unit.systems[systems]).filter((x) => !x.problem).map((x) => x.target.id) : []);
     const lockable = (u: Unit) => unit && canAct && mode === 'lock' && alive(u) && u.side !== unit.side && !unit.locks.includes(u.id);
 
     const hexes = allHexes(battle.map).map((h) => {
@@ -223,7 +225,7 @@ export function createCombatView(ctx: CombatContext) {
     const tokens = [...battle.units].sort((a, b) => Number(alive(a)) - Number(alive(b))).map((u) => {
       const [x, y] = center(u.hex);
       const shot = unit && weaponIndex !== null && alive(u) && u.side !== unit.side ? previewAttack(battle, unit, weaponIndex, u, c.adjust) : null;
-      const cls = ['token', u.side, alive(u) ? '' : 'dead', u.id === c.selected ? 'selected' : '', u.group === group?.id ? 'acting' : '', (shot && !shot.problem) || lockable(u) ? 'target' : ''].join(' ');
+      const cls = ['token', u.side, alive(u) ? '' : 'dead', u.id === c.selected ? 'selected' : '', u.group === group?.id ? 'acting' : '', (shot && !shot.problem) || lockable(u) || helped.has(u.id) ? 'target' : ''].join(' ');
       const shape = u.side === 'player' ? `<circle cx="${x}" cy="${y - 3}" r="18"/>` : `<rect x="${x - 16}" y="${y - 19}" width="32" height="32" rx="2"/>`;
       return `<g class="${cls}" data-act="combat-unit" data-id="${u.id}"><title>${esc(u.name)}, ${u.durability} of ${u.maxDurability} Durability</title>${shape}
         <text class="${['', 'long', 'longer'][Math.max(0, Math.min(2, initials(u.name).length - 3))]}" x="${x}" y="${y + 1}">${esc(initials(u.name))}</text>
@@ -238,6 +240,8 @@ export function createCombatView(ctx: CombatContext) {
 
   const conditionsOf = (u: Unit) => Object.keys(u.conditions) as Condition[];
   const tacticalIndex = (mode: Mode) => (String(mode).startsWith('tactical-') ? Number(String(mode).slice(9)) : null);
+
+  const systemsIndex = (mode: Mode) => (String(mode).startsWith('systems-') ? Number(String(mode).slice(8)) : null);
 
   // -------------------------------------------------------------- the fight
 
@@ -265,22 +269,29 @@ export function createCombatView(ctx: CombatContext) {
     const aims = weaponIndex === null ? [] : spreadOptions(battle, unit, weaponIndex, c.adjust);
     const targets = weaponIndex !== null ? battle.units.filter((u) => alive(u) && u.side !== unit.side)
       .map((u) => ({ u, shot: previewAttack(battle, unit, weaponIndex, u, c.adjust), burst: burstTargets(battle, unit, weaponIndex, u, c.adjust) })).sort((a, b) => Number(Boolean(a.shot.problem)) - Number(Boolean(b.shot.problem))) : [];
+    const systems = canAct ? systemsIndex(mode) : null;
+    const systemsList = systems === null ? [] : systemsTargets(battle, unit, unit.systems[systems]);
+    const forNow = (...stats: SystemsStat[]) => (unit.boosts.some((b) => stats.includes(b.stat)) ? ' for now' : '');
     const stats = [
-      ['Durability', `${unit.durability}/${unit.maxDurability}`], ['Evasion', `${unit.evasion}%`], ['Movement', `${unit.movement}${unit.flying ? ' Flying' : ''}`],
-      ['Armor', `${unit.armor}${unit.boosts.some((b) => b.stat === 'armor') ? ' for now' : ''}`], ['Heat / Expl. / Elec.', `${unit.heatRes} / ${unit.explosiveRes} / ${unit.electricRes}`], ['Targeting', unit.targeting], ['Scanning', unit.scanning], ['Threat', unit.threat ?? 'Not set'], ['Overboost', unit.overboost],
+      ['Durability', `${unit.durability}/${unit.maxDurability}`], ['Evasion', `${Math.max(0, unit.evasion)}%${forNow('evasion')}`], ['Movement', `${unit.movement}${unit.flying ? ' Flying' : ''}${forNow('movement')}`],
+      ['Armor', `${unit.armor}${forNow('armor')}`], ['Heat / Expl. / Elec.', `${unit.heatRes} / ${unit.explosiveRes} / ${unit.electricRes}`], ['Targeting', unit.targeting], ['Scanning', unit.scanning], ['Threat', unit.threat ?? 'Not set'], ['Overboost', unit.overboost],
     ];
     return `<div class="verdict"><h2>${esc(unit.name)}</h2><span>${player ? 'Player' : esc(battle.groups.find((g) => g.id === unit.group)?.name)}</span></div>
       <dl class="stats">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
       ${unit.alerted ? '' : `<p class="hint">On patrol. It is alerted when a player comes within ${unit.scanning} hexes or attacks it.</p>`}
+      ${unit.boosts.map((b) => `<p class="hint">${esc(b.name)}: ${esc(describeBoost(battle, b))}.</p>`).join('')}
       ${unit.failed && alive(unit) ? '<p class="over">Failing. It explodes the next time it drops to 0.</p>' : ''}
       ${canAct ? `<p class="actions-left"><b>${spent} of 2 actions left</b></p>
         <div class="modes"><span class="label">Mobility</span><div class="chips">${action('move', unit.movement ? `Move, ${left} left` : "Can't move", mobilityProblem(unit, 'move'))}
           ${unit.overboost ? action('overboost', unit.cooldown ? `Overboost, d6 at ${unit.cooldown}` : `Overboost, up to ${unit.overboost + unit.movement}`, mobilityProblem(unit, 'overboost')) : ''}</div>
         <span class="label">Weapon Systems</span><div class="chips">${weapons || 'None'}</div>
-        <span class="label">Tactical</span><div class="chips">${action('lock', 'Lock On', tactical)}${unit.tactical.map((t, i) => ({ t, i, problem: tacticalProblem(unit, t), source: t.weapon === undefined ? null : unit.weapons[t.weapon] })).map(({ t, i, problem, source }) => `<button data-act="combat-tactical" data-id="${i}" data-key="mode-tactical-${i}" aria-pressed="${tacticalIndex(mode) === i}" title="${esc(problem ?? t.text)}" ${problem || (t.kind === 'disengage' && unit.conditions.immobilized) ? 'disabled' : ''}>${esc(t.name)}${source?.limited ? `, ${source.charges} of ${source.limited} charges` : ''}</button>`).join('')}</div></div>` : ''}
+        <span class="label">Tactical</span><div class="chips">${action('lock', 'Lock On', tactical)}${unit.tactical.map((t, i) => ({ t, i, problem: tacticalProblem(unit, t), source: t.weapon === undefined ? null : unit.weapons[t.weapon] })).map(({ t, i, problem, source }) => `<button data-act="combat-tactical" data-id="${i}" data-key="mode-tactical-${i}" aria-pressed="${tacticalIndex(mode) === i}" title="${esc(problem ?? t.text)}" ${problem || (t.kind === 'disengage' && unit.conditions.immobilized) ? 'disabled' : ''}>${esc(t.name)}${source?.limited ? `, ${source.charges} of ${source.limited} charges` : ''}</button>`).join('')}</div>
+        ${unit.systems.length ? `<span class="label">Systems, free</span><div class="chips">${unit.systems.map((s, i) => action(`systems-${i}`, esc(s.name), systemsProblem(unit, s))).join('')}</div>` : ''}</div>` : ''}
       ${locks.length ? `<p class="hint">Locked On to ${esc(locks.map((u) => u.name).join(', '))}. Targeting ${unit.targeting}.</p>` : ''}
       ${lockTargets.length ? `<p class="hint">Targeting ${unit.targeting}. ${locks.length >= unit.targeting ? 'A new lock replaces the oldest one.' : ''}</p>
         <ul class="targets">${lockTargets.map((u) => `<li><button data-act="combat-unit" data-id="${u.id}" data-key="target-${u.id}" ${unit.locks.includes(u.id) ? 'disabled' : ''}>${esc(u.name)}</button><small>${unit.locks.includes(u.id) ? 'Locked On' : ''}</small></li>`).join('')}</ul>` : ''}
+      ${systems === null ? '' : `<p class="hint">${esc(unit.systems[systems].text)} <b>Range ${unit.systems[systems].range}, ${(unit.systems[systems].targets ?? 1) - unit.used.systems.filter((name) => name === unit.systems[systems].name).length} left this turn.</b></p>
+        <ul class="targets">${systemsList.map(({ target: u, problem }) => `<li><button data-act="combat-unit" data-id="${u.id}" data-key="target-${u.id}" ${problem ? 'disabled' : ''}>${esc(u.name)}</button><small>${esc(problem)}</small></li>`).join('') || '<li><small>Nobody to use it on</small></li>'}</ul>`}
       ${weapon ? `<p class="hint">${weapon.damage.join(' + ')}${weapon.burst ? `/${weapon.falloff}` : ''} ${esc(weapon.type)}, ${weapon.melee ? 'melee' : `range ${weapon.range}`}${weapon.spread ? `, Spread ${weapon.spread}` : ''}${weapon.burst ? `, Burst ${weapon.burst}` : ''}${weapon.opportunity ? `, Opportunity ${weapon.opportunity}` : ''}${weapon.minimum ? `, Minimum ${weapon.minimum}` : ''}${weapon.accuracy ? `, Accuracy +${weapon.accuracy}` : ''}${weapon.inflicts ? `, inflicts ${CONDITIONS[weapon.inflicts][0]}` : ''}${weapon.tags.length ? `, ${esc(weapon.tags.join(', '))}` : ''}. ${esc(weapon.effect)}${weapon.burst && !weapon.tags.includes('Homing') ? ' Click a highlighted hex to catch the enemies around it. Striped ones catch your own side too.' : ''}</p>
         ${aims.some((g) => g.length > 1) ? `<ul class="targets">${aims.filter((g) => g.length > 1).map((g) => { const ids = g.map((x) => x.target.id).join(); return `<li><button data-act="combat-spread" data-id="${ids}" data-key="spread-${ids}">Hit ${g.length} at once</button><small>${g.map((x) => `${esc(x.target.name)} ${percent(x.shot.chance)}`).join(', ')}</small></li>`; }).join('')}</ul>` : ''}
         <ul class="targets">${targets.map(({ u, shot, burst }) => `<li><button data-act="combat-unit" data-id="${u.id}" data-key="target-${u.id}" ${shot.problem ? 'disabled' : ''}>${esc(u.name)}</button>
@@ -414,6 +425,8 @@ export function createCombatView(ctx: CombatContext) {
       const battle = current();
       const unit = maybeUnit(battle, c.selected);
       const target = findUnit(battle, id);
+      const systems = systemsIndex(c.mode);
+      if (systems !== null && unit && target.id !== unit.id) { play({ type: 'systems', unit: unit.id, index: systems, target: id }); return; }
       const foe = !battle.pending && unit && target.side !== unit.side && alive(target);
       if (foe && c.mode === 'lock') play({ type: 'lockOn', unit: unit.id, target: id });
       else if (foe && typeof c.mode === 'number' && unit.group === actingGroup(battle)?.id) attack({ target: id });

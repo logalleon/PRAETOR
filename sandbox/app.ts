@@ -1,11 +1,11 @@
 import {
-  ROLES, SIZES, PART_TYPES, CONDITION_IDS, DAMAGE_TYPES,
+  BONUS_TYPES, ROLES, SIZES, PART_TYPES, CONDITION_IDS, DAMAGE_TYPES,
   assemble, findEnemy, parseDamage, findPart, findWeapon, formulaPrice, mountedWeapons, weaponFits, validateGame,
 } from './engine.ts';
 import { STYLES } from './enemy-styles.ts';
 import { createCombatView } from './combat-view.ts';
 import type { DataFiles, FileName, Loaded } from './data-api.ts';
-import type { Build, BuildStat, Effect, Enemy, Game, Part, PartType, Role, Slot, Weapon } from './types.ts';
+import type { Bonus, Build, BuildStat, Effect, Enemy, Game, Part, PartType, Role, Slot, Weapon } from './types.ts';
 
 const $ = (sel: string) => document.querySelector<HTMLElement>(sel)!;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -23,7 +23,7 @@ const LABELS: Record<string, string> = {
   name: 'Name', manufacturer: 'Manufacturer', role: 'Role', capacity: 'Capacity', draw: 'Draw', durability: 'Durability',
   armor: 'Armor', heatRes: 'Heat Res', explosiveRes: 'Expl. Res', electricRes: 'Elec. Res', overboostMax: 'Overboost max', movement: 'Movement',
   evasion: 'Evasion %', slots: 'Slots', threat: 'Threat', price: 'Price $', size: 'Size', type: 'Type', range: 'Range', damage: 'Damage',
-  targeting: 'Targeting', scanning: 'Scanning', opportunity: 'Opportunity', spread: 'Spread', burst: 'Burst', falloff: 'Falloff', minimum: 'Minimum', accuracy: 'Accuracy', inflicts: 'Inflicts', style: 'Style', limited: 'Limited', tags: 'Tags',
+  targeting: 'Targeting', targets: 'Targets', scanning: 'Scanning', opportunity: 'Opportunity', spread: 'Spread', burst: 'Burst', falloff: 'Falloff', minimum: 'Minimum', accuracy: 'Accuracy', inflicts: 'Inflicts', style: 'Style', limited: 'Limited', tags: 'Tags',
 };
 const FIELDS: Record<CatalogTab | 'attack', string[]> = {
   core: ['capacity', 'durability', 'armor', 'heatRes', 'explosiveRes', 'electricRes', 'evasion', 'overboostMax', 'threat', 'price', 'role'],
@@ -179,16 +179,29 @@ function fieldGrid(item: Part | Weapon) {
 }
 
 function textEditor(item: Part | Weapon) {
-  const block = (path: string, label: string, effects?: Effect[], effectPath?: string) => `<div class="text-edit">
+  type Amount = { path: string; label: string; signed: boolean };
+  const block = (path: string, label: string, amounts: Amount[] = []) => `<div class="text-edit">
     <label><span>${esc(label)}</span>${input(path, 'text', label)}</label>
-    ${(effects ?? []).map((e, i) => `<label><span>${e.add < 0 ? '' : '+'} ${esc(LABELS[e.stat] ?? e.stat)}</span>${input(`${effectPath}.${i}.add`, 'signed', `${label}: ${e.stat} amount`)}</label>`).join('')}
+    ${amounts.map((a) => `<label><span>${esc(a.label)}</span>${input(a.path, a.signed ? 'signed' : 'num', `${label}: ${a.label}`)}</label>`).join('')}
   </div>`;
+  const statName = (stat: string) => LABELS[stat] ?? stat;
+  const effectAmounts = (effects: Effect[] | undefined, path: string): Amount[] => (effects ?? []).map((e, i) => ({ path: `${path}.${i}.add`, label: `${e.add < 0 ? '' : '+'} ${statName(e.stat)}`, signed: true }));
+  /** The numbers behind a bonus, which have to match its text. */
+  const bonusAmounts = (b: Bonus, path: string): Amount[] => {
+    if (b.type === 'passive') return effectAmounts(b.effects, `${path}.effects`);
+    if (b.type === 'upgrade') return Object.keys(b.set ?? {}).map((k) => ({ path: `${path}.set.${k}`, label: statName(k), signed: false }));
+    if (b.type !== 'systems') return [];
+    const range = { path: `${path}.action.range`, label: LABELS.range, signed: false };
+    return [range, b.action.kind === 'pull'
+      ? { path: `${path}.action.distance`, label: 'Hexes', signed: false }
+      : { path: `${path}.action.add`, label: statName(b.action.stat), signed: true }];
+  };
   const blocks = isPart(item)
     ? [
       ...item.traits.map((t, i) => block(`${item.id}/traits.${i}.text`, `Trait: ${t.name}`)),
-      ...item.bonuses.map((b, i) => block(`${item.id}/bonuses.${i}.text`, `${item.role ?? 'Role'} ${b.count}: ${b.name}${b.systems ? ' (Systems)' : ''}`, b.effects, `${item.id}/bonuses.${i}.effects`)),
+      ...item.bonuses.map((b, i) => block(`${item.id}/bonuses.${i}.text`, `${item.role ?? 'Role'} ${b.count}: ${b.name} (${BONUS_TYPES[b.type]})`, bonusAmounts(b, `${item.id}/bonuses.${i}`))),
     ]
-    : [block(`${item.id}/effect`, 'Effect', item.effects, `${item.id}/effects`)];
+    : [block(`${item.id}/effect`, 'Effect', effectAmounts(item.effects, `${item.id}/effects`))];
   if (!blocks.length) return '';
   return `<details data-key="text-${item.id}"><summary>${isPart(item) ? 'Traits and Role bonuses' : 'Effect'}</summary>${blocks.join('')}</details>`;
 }
@@ -265,7 +278,7 @@ function sheet() {
     </dl>
     <h3>Weapons</h3><ul>${u.weapons.map((w) => line(esc(w.name), `${w.damage.length ? `${w.damage.join(' + ')}${w.burst ? `/${w.falloff}` : ''} ${esc(w.type ?? '')}, ${w.melee ? 'melee' : `range ${w.range}`}` : 'no attack'}${w.spread ? `, Spread ${w.spread}` : ''}${w.burst ? `, Burst ${w.burst}` : ''}${w.limited ? `, Limited ${w.limited}` : ''}${w.opportunity ? `, Opportunity ${w.opportunity}` : ''}${w.minimum ? `, Minimum ${w.minimum}` : ''}${w.accuracy ? `, Accuracy +${w.accuracy}` : ''}${w.inflicts ? `, ${LABELS.inflicts} ${w.inflicts}` : ''}${(w.tags ?? []).map((t) => `, ${esc(t)}`).join('')}${w.effect ? `<br><small>${esc(w.effect)}</small>` : ''}`)).join('') || '<li class="off">None mounted</li>'}</ul>
     <h3>Role bonuses${roles ? ` (${roles})` : ''}</h3>
-    <ul>${[...u.bonuses].sort((a, b) => Number(b.active) - Number(a.active)).map((b) => line(`${esc(b.role ?? 'Role')} ${b.count}: ${esc(b.name)}`, `${b.active ? '' : '(inactive)'}<br><small>${b.systems ? 'Systems - ' : ''}${esc(b.text)}</small>`, b.active ? '' : 'off')).join('') || '<li class="off">None</li>'}</ul>
+    <ul>${[...u.bonuses].sort((a, b) => Number(b.active) - Number(a.active)).map((b) => line(`${esc(b.role ?? 'Role')} ${b.count}: ${esc(b.name)}`, `${b.active ? '' : '(inactive)'}<br><small>${b.type === 'systems' ? 'Systems - ' : ''}${esc(b.text)}</small>`, b.active ? '' : 'off')).join('') || '<li class="off">None</li>'}</ul>
     ${u.traits.length ? `<h3>Traits</h3><ul>${u.traits.map((t) => line(esc(t.name), `<br><small>${esc(t.text)}</small>`)).join('')}</ul>` : ''}`;
 }
 

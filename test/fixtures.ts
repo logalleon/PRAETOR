@@ -19,7 +19,7 @@ export const unit = (id: string, side: Side, hex: Hex, extra: Partial<Unit> = {}
   const u: Omit<Unit, 'fired'> = {
     id, name: id, group: id, side, hex, post: hex, style: null, threat: 0, durability: 10, maxDurability: 10, movement: 2, evasion: 0, armor: 0, heatRes: 0,
     explosiveRes: 0, electricRes: 0, flying: false, accuracy: 0, overboost: 0, overboostEvery: 3, cooldown: 0, targeting: 1, scanning: 0, reacted: 0, license: 1, failed: false, unique: false,
-    boosts: [], patrols: false, alerted: true, locks: [], conditions: {}, tactical: [], weapons: [weapon()], notes: [], moved: 0, used: { mobility: null, tactical: null, weapons: 0 }, ...extra,
+    boosts: [], patrols: false, alerted: true, locks: [], conditions: {}, tactical: [], systems: [], weapons: [weapon()], notes: [], moved: 0, used: { mobility: null, tactical: null, weapons: 0, systems: [] }, ...extra,
   };
   return { ...u, fired: u.weapons.map(() => 0) };
 };

@@ -4,7 +4,7 @@
 
 import { STYLES } from './enemy-styles.ts';
 import type {
-  BoostStat, Build, BuildStat, Condition, Damage, DamageType, Effect, Game, Mount, Part, PartOf, PartType, Praetor, Pricing, Role, Size, Slot, TacticalEffect, Weapon,
+  Bonus, BonusType, BoostStat, Build, BuildStat, Condition, Damage, DamageType, Effect, Game, Lasts, Mount, Part, PartOf, PartType, Praetor, Pricing, Role, Size, Slot, SystemsStat, TacticalEffect, Weapon,
 } from './types.ts';
 
 export const ROLES: Role[] = ['Testudo', 'Gladius', 'Velox', 'Corvus'];
@@ -44,6 +44,14 @@ export const findWeapon = (game: Game, id?: string | null) => game.weapons.find(
 export const ACTIONS_PER_TURN = 2;
 export const TACTICAL_KINDS: NonNullable<TacticalEffect['kind']>[] = ['disengage', 'disrupt', 'boost'];
 export const BOOST_STATS: BoostStat[] = ['armor', 'heatRes', 'explosiveRes', 'electricRes', 'evasion'];
+export const SYSTEMS_STATS: SystemsStat[] = [...BOOST_STATS, 'movement'];
+export const LASTS: Lasts[] = ['yourNextTurn', 'theirNextTurn', 'nextAttack'];
+export const BONUS_TYPES: Record<BonusType, string> = {
+  passive: 'Passive', conditional: 'Conditional', triggered: 'Triggered', systems: 'Systems', tactical: 'Tactical', upgrade: 'Upgrade',
+};
+/** Whether a bonus changes the numbers or the simulator by itself. The rest are for the players to apply. */
+export const isAutomatic = (bonus: Bonus) => bonus.type === 'systems' || bonus.type === 'tactical'
+  || (bonus.type === 'passive' && Boolean(bonus.effects)) || (bonus.type === 'upgrade' && Boolean(bonus.set));
 
 export const findEnemy = (game: Game, id?: string | null) => game.enemies?.find((e) => e.id === id);
 
@@ -116,9 +124,10 @@ export function assemble(game: Game, build: Build): Praetor {
 
   const bonuses = fitted.flatMap((part) => {
     const role = roleOf(part);
-    return part.bonuses.map((b) => ({
-      ...b, role, source: part.name, active: role !== null && roleCounts[role] >= b.count,
-    }));
+    const isActive = (b: Bonus) => role !== null && roleCounts[role] >= b.count;
+    const upgraded = (b: Bonus): Bonus => (b.type === 'systems'
+      ? { ...b, action: Object.assign({}, b.action, ...part.bonuses.map((u) => (u.type === 'upgrade' && u.of === b.name && isActive(u) ? u.set : null))) } : b);
+    return part.bonuses.map((b) => ({ ...upgraded(b), role, source: part.name, active: isActive(b) }));
   });
   const traits = fitted.flatMap((part) => part.traits.map((t) => ({ ...t, source: part.name })));
 
@@ -151,7 +160,10 @@ export function assemble(game: Game, build: Build): Praetor {
   };
 
   // Constant effects, from active set bonuses and from mounted weapons.
-  const effects: Effect[] = [...bonuses.filter((b) => b.active), ...weapons].flatMap((s) => s.effects ?? []);
+  const effects: Effect[] = [
+    ...bonuses.flatMap((b) => (b.active && b.type === 'passive' ? b.effects ?? [] : [])),
+    ...weapons.flatMap((w) => w.effects ?? []),
+  ];
   for (const e of effects) {
     if (e.when === 'underweight' && steps === 0) continue;
     if (e.stat === 'damage') {
@@ -232,6 +244,26 @@ export function validateGame(game: Loose): string[] {
     if (t.kind && !TACTICAL_KINDS.includes(t.kind)) errors.push(`${name}: unknown tactical kind "${t.kind}"`);
     if (t.kind === 'boost' && !(BOOST_STATS.includes(t.stat) && Number.isFinite(t.add))) errors.push(`${name}: a boost needs an "add" and a "stat", one of ${BOOST_STATS.join(', ')}`);
   };
+  const checkBonus = (part: Loose, b: Loose) => {
+    const name = `${part.name}, ${b.name}`;
+    const bad = (what: string) => errors.push(`${name}: ${what}`);
+    if (!Object.hasOwn(BONUS_TYPES, b.type)) { bad(`"type" must be one of ${Object.keys(BONUS_TYPES).join(', ')}`); return; }
+    if (b.effects && b.type !== 'passive') bad('only a passive bonus can have "effects"');
+    checkEffects(part, b.effects);
+    if (b.type === 'tactical' && b.action) checkTactical(b.action, name);
+    if (b.type === 'upgrade' && !part.bonuses.some((x: Loose) => x !== b && x.name === b.of)) bad(`"of" must name another bonus of ${part.name}`);
+    const whole = (v: unknown) => Number.isInteger(v) && (v as number) > 0;
+    if (b.type === 'upgrade') for (const k of ['range', 'targets']) if (b.set?.[k] !== undefined && !whole(b.set[k])) bad(`"${k}" must be a whole number, 1 or more`);
+    if (b.type !== 'systems') return;
+    const a = b.action ?? {};
+    if (!['ally', 'enemy', 'any'].includes(a.side)) bad('its action needs a "side": ally, enemy or any');
+    if (!whole(a.range) || (a.targets !== undefined && !whole(a.targets))) bad('"range" and "targets" must be whole numbers, 1 or more');
+    if (a.kind === 'boost') {
+      if (!SYSTEMS_STATS.includes(a.stat) || !Number.isFinite(a.add)) bad(`a boost needs an "add" and a "stat", one of ${SYSTEMS_STATS.join(', ')}`);
+      if (!LASTS.includes(a.lasts)) bad(`"lasts" must be one of ${LASTS.join(', ')}`);
+    } else if (a.kind !== 'pull') bad('its action needs a "kind": boost or pull');
+    else if (!whole(a.distance)) bad('"distance" must be a whole number, 1 or more');
+  };
   // Weapons and enemy attacks can both be Limited and carry tags.
   const checkUse = (w: Loose, name: string) => {
     if (w.limited !== undefined && w.limited !== null && !(Number.isInteger(w.limited) && w.limited > 0)) errors.push(`${name}: "limited" must be a whole number, 1 or more`);
@@ -260,7 +292,7 @@ export function validateGame(game: Loose): string[] {
     if (p.part === 'mobility') needNumbers(p, ['movement', 'evasion']);
     if (p.role !== null && !ROLES.includes(p.role) && !(p.role === 'Any' && p.part === 'core')) errors.push(`${p.name}: unknown Role "${p.role}"`);
     if (!Array.isArray(p.traits) || !Array.isArray(p.bonuses)) errors.push(`${p.name}: needs "traits" and "bonuses" lists`);
-    else for (const b of p.bonuses) checkEffects(p, b.effects);
+    else for (const b of p.bonuses) checkBonus(p, b);
     if (p.part === 'mountpoints') {
       if (!Array.isArray(p.slots) || p.slots.some((s: Slot) => ![...SIZES, 'Unique'].includes(s))) errors.push(`${p.name}: slots must be Light, Medium, Heavy or Unique`);
       for (const id of p.integrated ?? []) if (!game.weapons.some((w: Loose) => w.id === id)) errors.push(`${p.name}: unknown integrated weapon "${id}"`);

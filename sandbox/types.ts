@@ -31,17 +31,50 @@ export type Effect = StatEffect | DamageEffect;
 
 export interface Trait { name: string; text: string }
 
-export interface Bonus {
+/** Stats a Systems action can change for a while. */
+export type SystemsStat = BoostStat | 'movement';
+/**
+ * How long a Systems change lasts: until the start of the user's next turn,
+ * through the target's next turn, or for the next attack against the target.
+ */
+export type Lasts = 'yourNextTurn' | 'theirNextTurn' | 'nextAttack';
+
+/** What a Systems action does to each target. `range` is how far away a target can be. */
+export type SystemsAction = {
+  side: 'ally' | 'enemy' | 'any';
+  range: number;
+  /** How many units it can affect each turn. 1 if not set. */
+  targets?: number;
+} & (
+  | { kind: 'boost'; stat: SystemsStat; add: number; lasts: Lasts }
+  | { kind: 'pull'; distance: number }
+);
+
+/**
+ * A Role bonus. Its type says when it applies, and which fields it has:
+ * - passive: always. Its `effects` change the build's numbers.
+ * - conditional: while something is true, such as "if you didn't move".
+ * - triggered: at a certain moment, such as "when you hit".
+ * - systems: a free action, once per turn.
+ * - tactical: costs a Tactical action.
+ * - upgrade: improves another bonus of the same part, named in `of`.
+ *
+ * Conditional and triggered bonuses, and any passive or upgrade without data,
+ * are for the players to apply by hand.
+ */
+export type Bonus = {
   /** How many matching parts it takes, with the Core counting for two. */
   count: number;
   name: string;
   text: string;
-  effects?: Effect[];
-  /** A free action. The simulator lists it to apply by hand. */
-  systems?: boolean;
-  /** Costs a Tactical action. */
-  tactical?: boolean;
-}
+} & (
+  | { type: 'passive'; effects?: Effect[] }
+  | { type: 'conditional' | 'triggered' }
+  | { type: 'systems'; action: SystemsAction }
+  | { type: 'tactical'; action?: TacticalEffect }
+  | { type: 'upgrade'; of: string; set?: { range?: number; targets?: number } }
+);
+export type BonusType = Bonus['type'];
 
 interface PartBase {
   id: string;
@@ -256,6 +289,10 @@ export interface UnitWeapon {
   lost: boolean;
 }
 
+export type UnitSystems = SystemsAction & { name: string; text: string };
+/** A temporary change to a unit's stat. It ends at the start or end of a unit's turn, or once the unit is attacked. */
+export interface Boost { name: string; stat: SystemsStat; add: number; until: { turn: 'start' | 'end'; of: string } | 'attacked' }
+
 /** `weapon` is the index of the equipment it comes from, whose charges it uses. */
 export type UnitTactical = Tactical & { weapon?: number };
 
@@ -297,15 +334,16 @@ export interface Unit extends Record<ResistStat, number> {
   locks: string[];
   conditions: Partial<Record<Condition, true>>;
   tactical: UnitTactical[];
-  /** Temporary stats, until the start of its next turn. */
-  boosts: { stat: BoostStat; add: number }[];
+  systems: UnitSystems[];
+  /** Temporary changes, already included in its stats. */
+  boosts: Boost[];
   weapons: UnitWeapon[];
   /** Bonuses the players apply by hand. */
   notes: Trait[];
 
   // This turn.
   moved: number;
-  used: { mobility: 'move' | 'overboost' | null; tactical: string | null; weapons: number };
+  used: { mobility: 'move' | 'overboost' | null; tactical: string | null; weapons: number; systems: string[] };
   /** Attacks made with each weapon. */
   fired: number[];
 }
@@ -347,6 +385,7 @@ export type Action =
   | { type: 'move' | 'overboost'; unit: string; to: Hex }
   | { type: 'lockOn'; unit: string; target: string }
   | { type: 'tactical'; unit: string; index: number; to?: Hex }
+  | { type: 'systems'; unit: string; index: number; target: string }
   | { type: 'attack'; unit: string; weapon: number; target?: string; hex?: Hex; group?: string[]; adjust?: Adjust }
   | { type: 'endTurn' }
   // Answers to an Opportunity.

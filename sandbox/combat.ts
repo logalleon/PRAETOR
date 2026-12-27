@@ -5,12 +5,12 @@
 // of the battle, which makes a fight repeatable from its seed. A person, or
 // later the enemy logic, plays by choosing actions.
 
-import { ACTIONS_PER_TURN, assemble, readDamage } from './engine.ts';
+import { ACTIONS_PER_TURN, assemble, isAutomatic, readDamage } from './engine.ts';
 import { STYLES } from './enemy-styles.ts';
-import { distance, fromCell, key, linesBetween, onMap, reachable, sameHex, straightLines, triangles } from './hex.ts';
+import { DIRECTIONS, distance, fromCell, key, linesBetween, onMap, reachable, sameHex, step, straightLines, triangles } from './hex.ts';
 import type {
-  Action, ActionOf, Adjust, Battle, Build, CombatRules, Condition, Damage, DamageType, Enemy, Attack, Game, Group, Hex, Hit, Offer, Preview, ResistStat,
-  Route, Shot, StyleId, Tactical, Unit, UnitTactical, UnitWeapon, Walk,
+  Action, ActionOf, Adjust, Battle, Boost, Build, CombatRules, Condition, Damage, DamageType, Enemy, Attack, Game, Group, Hex, Hit, Offer, Preview, ResistStat,
+  Route, Shot, StyleId, Tactical, Unit, UnitSystems, UnitTactical, UnitWeapon, Walk,
 } from './types.ts';
 
 export const COMBAT_RULES: CombatRules = { lockOnBonus: 2, unarmedDamage: 1, partialCoverEvasion: 20, enemyScanning: 10, explosionBurst: 1 };
@@ -54,6 +54,13 @@ const inTheWay = (battle: Battle, unit: Unit): { blocked: Set<string>; over: Set
 
 const STATS = Object.keys(STAT_NAMES) as (keyof typeof STAT_NAMES)[];
 
+/** A temporary change in words, such as "+10% Evasion until Corvus controller's next turn". */
+export function describeBoost(battle: Battle, { stat, add, until }: Boost) {
+  const when = until === 'attacked' ? 'against the next attack'
+    : until.turn === 'start' ? `until ${findUnit(battle, until.of).name}'s next turn` : `through ${findUnit(battle, until.of).name}'s next turn`;
+  return `${add < 0 ? '' : '+'}${add}${stat === 'evasion' ? '%' : ''} ${STAT_NAMES[stat]} ${when}`;
+}
+
 /** What an enemy still needs before it can fight. Empty when it is ready. Threat may stay undecided. */
 export function missingStats(enemy: Enemy) {
   const missing: string[] = STATS.filter((k) => enemy[k] === null || enemy[k] === undefined).map((k) => STAT_NAMES[k]);
@@ -93,6 +100,43 @@ export function tacticalProblem(unit: Unit, tactical?: UnitTactical) {
   if (source?.lost) return `${source.name} is out of action`;
   if (source?.charges === 0) return `${source.name} is out of charges`;
   return actionsLeft(unit) ? null : 'No actions left';
+}
+
+/** Why a unit can't use one of its Systems now, or null. They are free, so only its uses this turn count. */
+export function systemsProblem(unit: Unit, systems: UnitSystems) {
+  if (unit.conditions.stunned) return 'Stunned';
+  const uses = unit.used.systems.filter((name) => name === systems.name).length;
+  return uses < (systems.targets ?? 1) ? null : 'Already used this turn';
+}
+
+/** Where a pull takes a unit: straight toward the puller if it can, and never into something. */
+function pulledTo(battle: Battle, unit: Unit, target: Unit, steps: number) {
+  const taken = occupied(battle, target);
+  const offLine = (h: Hex) => { const [q, r] = [h.q - unit.hex.q, h.r - unit.hex.r]; return q * q + r * r + q * r; };
+  let { hex } = target;
+  for (let i = 0; i < steps; i++) {
+    const closer = DIRECTIONS.map((d) => step(hex, d))
+      .filter((h) => onMap(battle.map, h) && !taken.has(key(h)) && distance(h, unit.hex) < distance(hex, unit.hex))
+      .sort((a, b) => offLine(a) - offLine(b));
+    if (!closer.length) break;
+    [hex] = closer;
+  }
+  return hex;
+}
+
+/** Everyone a Systems action is meant for, each with a `problem` or null. */
+export function systemsTargets(battle: Battle, unit: Unit, systems: UnitSystems): { target: Unit; problem: string | null }[] {
+  const used = systemsProblem(unit, systems);
+  const problemWith = (t: Unit) => {
+    const away = distance(unit.hex, t.hex);
+    if (away > systems.range) return `${plural(away, 'hex')} away, and it reaches ${systems.range}`;
+    if (t.side !== unit.side && !detects(battle, unit, t)) return `${unit.name} hasn't picked it up`;
+    if (systems.kind === 'boost' && t.boosts.some((b) => b.name === systems.name)) return `Already has ${systems.name}`;
+    if (systems.kind === 'pull' && sameHex(pulledTo(battle, unit, t, systems.distance), t.hex)) return "Can't be pulled closer";
+    return null;
+  };
+  return battle.units.filter((t) => alive(t) && t.id !== unit.id && (systems.side === 'any' || (systems.side === 'ally') === (t.side === unit.side)))
+    .map((target) => ({ target, problem: used ?? problemWith(target) }));
 }
 
 /** Where a unit can move now: a Map of hex key to { hex, cost }. */
@@ -166,7 +210,7 @@ function shotAt(battle: Battle, unit: Unit, weapon: UnitWeapon, target: Unit, fr
   const points = unit.accuracy + weapon.accuracy + (unit.locks.includes(target.id) ? battle.rules.lockOnBonus : 0);
   const accuracy = points * (player ? 1 : 5) + bonus;
   const partial = !weapon.melee && inPartialCover(battle, from, target.hex);
-  const evasion = target.evasion + (partial ? battle.rules.partialCoverEvasion : 0);
+  const evasion = Math.max(0, target.evasion + (partial ? battle.rules.partialCoverEvasion : 0));
   const needed = (player ? evasion / 5 : evasion) - accuracy;
   const change = { extra, resist: weapon.type ? target[RESISTS[weapon.type]] : 0, explosive: weapon.type === 'Explosive', minimum };
   const { dice, sides: faces, add } = readDamage(spec);
@@ -307,6 +351,7 @@ interface FieldStats extends Record<StatName, number> {
   threat: number | null;
   weapons: (Attack & { type: DamageType | null; range: number; unarmed?: boolean })[];
   tactical?: Tactical[];
+  systems?: UnitSystems[];
   flying?: boolean;
   accuracy?: number;
   overboost?: number;
@@ -344,7 +389,8 @@ function makeUnit(stats: FieldStats, extra: Pick<Unit, 'id' | 'group' | 'side' |
     conditions: {},
     // Equipment such as a shield is mounted like a weapon, but used as a Tactical action.
     tactical: structuredClone([...(stats.tactical ?? []), ...weapons.flatMap((w, i) => (w.tactical ? [{ name: w.name, text: w.effect ?? '', ...w.tactical, weapon: i }] : []))]),
-    boosts: [], // temporary stats, until the start of its next turn
+    systems: structuredClone(stats.systems ?? []),
+    boosts: [],
     weapons: weapons.map(({ name, type, range, melee, damage, effect, tags, limited, opportunity, spread, burst, falloff, minimum, accuracy, inflicts, unarmed }) => ({
       name, type, range, melee: Boolean(melee), damage: [...damage], effect: effect ?? '', tags: tags ?? [], opportunity: opportunity ?? null, spread: spread ?? null,
       burst: burst ?? null, falloff: falloff ?? null, limited: limited ?? null, charges: limited ?? null,
@@ -354,7 +400,7 @@ function makeUnit(stats: FieldStats, extra: Pick<Unit, 'id' | 'group' | 'side' |
     ...freshTurn({ weapons }),
   };
 }
-const freshTurn = (unit: { weapons: unknown[] }): Pick<Unit, 'moved' | 'used' | 'fired'> => ({ moved: 0, used: { mobility: null, tactical: null, weapons: 0 }, fired: unit.weapons.map(() => 0) });
+const freshTurn = (unit: { weapons: unknown[] }): Pick<Unit, 'moved' | 'used' | 'fired'> => ({ moved: 0, used: { mobility: null, tactical: null, weapons: 0, systems: [] }, fired: unit.weapons.map(() => 0) });
 
 export interface BattleSetup { players: Build[]; blocks: { name: string; enemies: string[] }[]; cols?: number; rows?: number; seed?: number }
 
@@ -375,13 +421,13 @@ export function createBattle(game: Game, { players, blocks, cols = 15, rows = 11
     const u = assemble(game, build);
     if (!u.legal) throw new Error(`${u.name} isn't a legal build: ${u.problems[0]}`);
     const group = `player-${groups.length + 1}`;
-    // Systems are free actions the simulator can't play out yet, so they stay with the bonuses to apply by hand.
-    const describe = ({ name, text, systems }: { name: string; text: string; systems?: boolean }) => ({ name, text: systems ? `Systems - ${text}` : text });
-    const bonuses = u.bonuses.filter((b) => b.active && !b.effects);
-    const notes = [...bonuses.filter((b) => !b.tactical), ...u.traits].map(describe);
+    const bonuses = u.bonuses.filter((b) => b.active);
+    const notes = [...bonuses.filter((b) => !isAutomatic(b)), ...u.traits].map(({ name, text }) => ({ name, text }));
+    const tactical = bonuses.flatMap((b): Tactical[] => (b.type === 'tactical' ? [{ name: b.name, text: b.text, ...b.action }] : []));
+    const systems = bonuses.flatMap((b): UnitSystems[] => (b.type === 'systems' ? [{ name: b.name, text: b.text, ...b.action }] : []));
     const unarmed: FieldStats['weapons'][number] = { name: 'Unarmed', type: 'Kinetic', range: 1, melee: true, damage: [rules.unarmedDamage], unarmed: true };
     groups.push({ id: group, name: u.name, side: 'player', rolls: [] });
-    units.push(makeUnit({ ...u, license: u.licenseLevel, weapons: [...u.weapons, unarmed], tactical: bonuses.filter((b) => b.tactical).map(describe) }, { id: group, group, side: 'player', notes }));
+    units.push(makeUnit({ ...u, license: u.licenseLevel, weapons: [...u.weapons, unarmed], tactical, systems }, { id: group, group, side: 'player', notes }));
   }
   for (const [i, block] of used.entries()) {
     const group = `block-${i + 1}`;
@@ -447,20 +493,32 @@ function rollOrder(battle: Battle) {
   return tied(battle.groups).map((g) => g.id);
 }
 
+/** Take off the temporary changes to these units that `isOver` picks out. */
+function expire(units: Unit[], isOver: (boost: Boost) => boolean) {
+  for (const u of units) {
+    for (const { stat, add } of u.boosts.filter(isOver)) u[stat] -= add;
+    u.boosts = u.boosts.filter((b) => !isOver(b));
+  }
+}
+const expireTurn = (battle: Battle, group: Group, turn: 'start' | 'end') => {
+  const ids = unitsIn(battle, group).map((u) => u.id);
+  expire(battle.units, ({ until }) => until !== 'attacked' && until.turn === turn && ids.includes(until.of));
+};
+
 function beginTurn(battle: Battle) {
   const group = currentGroup(battle);
-  for (const u of unitsIn(battle, group)) {
-    for (const { stat, add } of u.boosts) u[stat] -= add;
-    u.boosts = [];
-  }
   for (const u of unitsIn(battle, group)) Object.assign(u, freshTurn(u), { cooldown: Math.max(0, u.cooldown - 1) });
   battle.log.push({ kind: 'turn', side: group.side, text: `Round ${battle.round}: ${group.name}` });
 }
 
 function nextTurn(battle: Battle) {
+  expireTurn(battle, currentGroup(battle), 'end');
   do {
     battle.turn++;
     if (battle.turn === battle.order.length) { battle.turn = 0; battle.round++; }
+    // A destroyed unit's turn is skipped, but what lasts until then still ends.
+    expireTurn(battle, currentGroup(battle), 'start');
+    if (!unitsIn(battle, currentGroup(battle)).some(alive)) expireTurn(battle, currentGroup(battle), 'end');
   } while (!unitsIn(battle, currentGroup(battle)).some(alive));
   beginTurn(battle);
 }
@@ -610,6 +668,7 @@ function blast(battle: Battle, unit: Unit, weaponIndex: number, hex: Hex, adjust
 function resolve(battle: Battle, unit: Unit, weapon: UnitWeapon, targets: Hit[], label: string, damageOf: (shot: Shot) => number) {
   for (const { target: t, shot } of targets) {
     t.attacked = true;
+    expire([t], (b) => b.until === 'attacked');
     const die = roll(battle, shot.sides);
     const hit = die > shot.needed;
     const damage = damageDone(damageOf(shot), shot.change, hit);
@@ -749,13 +808,37 @@ const ACTIONS: { [T in Action['type']]: (battle: Battle, action: ActionOf<T>) =>
     }
     if (tactical.kind === 'boost') {
       unit[tactical.stat] += tactical.add;
-      unit.boosts.push({ stat: tactical.stat, add: tactical.add });
+      unit.boosts.push({ name: tactical.name, stat: tactical.stat, add: tactical.add, until: { turn: 'start', of: id } });
       result += ` and gained ${tactical.add} ${STAT_NAMES[tactical.stat]} until its next turn`;
     }
     const source = tactical.weapon === undefined ? null : unit.weapons[tactical.weapon];
     if (source?.charges) source.charges--;
     unit.used.tactical = tactical.name;
     battle.log.push({ kind: 'tactical', side: unit.side, text: result });
+  },
+
+  /** A free action from a Role bonus, on one target. */
+  systems(battle, { unit: id, index, target: targetId }) {
+    const unit = ready(battle, id);
+    const systems = unit.systems[index];
+    if (!systems) throw new Error('Choose a Systems action');
+    const option = systemsTargets(battle, unit, systems).find((x) => x.target.id === targetId);
+    if (!option) throw new Error(`Choose ${{ ally: 'an ally', enemy: 'an enemy', any: 'another unit' }[systems.side]} for ${systems.name}`);
+    const { target, problem } = option;
+    if (problem) throw new Error(`${target.name}: ${problem}`);
+    let result: string;
+    if (systems.kind === 'pull') {
+      const hex = pulledTo(battle, unit, target, systems.distance);
+      result = `pulled it ${plural(distance(hex, target.hex), 'hex')} closer`;
+      target.hex = hex;
+    } else {
+      const { name, stat, add, lasts } = systems;
+      target[stat] += add;
+      target.boosts.push({ name, stat, add, until: lasts === 'nextAttack' ? 'attacked' : lasts === 'yourNextTurn' ? { turn: 'start', of: id } : { turn: 'end', of: targetId } });
+      result = describeBoost(battle, target.boosts[target.boosts.length - 1]);
+    }
+    unit.used.systems.push(systems.name);
+    battle.log.push({ kind: 'tactical', side: unit.side, text: `${unit.name} used ${systems.name} on ${target.name}: ${result}` });
   },
 
   /** Attack an enemy, or give a `hex` instead of a `target` to throw a Burst weapon at an empty one. */

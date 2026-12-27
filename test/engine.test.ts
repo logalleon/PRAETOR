@@ -2,7 +2,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { assemble, averageDamage, parseDamage, threatPremium, formulaPrice, validateGame, validateBuilds, weaponFits } from '../sandbox/engine.ts';
-import type { Build, Game, Part, PartType, Slot, Weapon } from '../sandbox/types.ts';
+import type { Bonus, Build, Game, Part, PartType, Slot, Weapon } from '../sandbox/types.ts';
 
 // A small fixed ruleset, so these tests keep passing while the real data is rebalanced.
 const part = (id: string, type: PartType, extra: object) => ({ id, name: id, part: type, role: null, durability: 2, threat: 0, price: 1000, traits: [], bonuses: [], ...extra }) as unknown as Part;
@@ -17,8 +17,8 @@ const makeGame = (): Game => ({
     part('core', 'core', {
       role: 'Velox', capacity: 6, armor: 0, heatRes: 0, explosiveRes: 0, overboostMax: 4,
       bonuses: [
-        { count: 2, name: 'light', text: '', effects: [{ stat: 'damage', add: 1, sizes: ['Light'] }] },
-        { count: 4, name: 'evade', text: '', effects: [{ stat: 'evasion', add: 10 }] },
+        { count: 2, name: 'light', type: 'passive', text: '', effects: [{ stat: 'damage', add: 1, sizes: ['Light'] }] },
+        { count: 4, name: 'evade', type: 'passive', text: '', effects: [{ stat: 'evasion', add: 10 }] },
       ],
     }),
     part('any', 'core', { role: 'Any', capacity: 12, armor: 1, heatRes: 0, explosiveRes: 0, overboostMax: 2 }),
@@ -153,4 +153,26 @@ test('other parts can add Evasion, and a Head can add Accuracy', () => {
   Object.assign(g.parts.find((p) => p.id === build().parts.head)!, { evasion: 5, accuracy: 1 });
   const u = assemble(g, build());
   assert.deepEqual([u.evasion - base.evasion, u.accuracy - base.accuracy, u.licenseLevel], [5, 1, 1]);
+});
+
+const telemetry: Bonus = { count: 2, name: 'telemetry', type: 'systems', text: '', action: { kind: 'boost', side: 'ally', range: 3, stat: 'evasion', add: 10, lasts: 'yourNextTurn' } };
+
+test('an active upgrade changes the bonus it names', () => {
+  const g = makeGame();
+  g.parts[0].bonuses = [telemetry, { count: 4, name: 'choir', type: 'upgrade', text: '', of: 'telemetry', set: { range: 5, targets: 2 } }];
+  const action = (b: Build) => { const x = assemble(g, b).bonuses[0]; return x.type === 'systems' ? x.action : null; };
+  assert.deepEqual(action(build()), { ...telemetry.action, range: 5, targets: 2 });
+  g.parts.find((p) => p.id === 'legs')!.role = null;
+  assert.deepEqual(action(build()), telemetry.action, 'only 3 of the 4 parts now');
+});
+
+test('validation checks that a bonus has the fields its type needs', () => {
+  const errors = (b: object) => { const g = makeGame(); g.parts[0].bonuses = [b as Bonus]; return validateGame(g); };
+  assert.deepEqual(errors(telemetry), []);
+  assert.match(errors({ count: 2, name: 'x', text: '' })[0], /"type" must be one of/);
+  assert.match(errors({ ...telemetry, action: undefined })[0], /side/);
+  assert.match(errors({ ...telemetry, action: { ...telemetry.action, lasts: 'forever' } })[0], /"lasts"/);
+  assert.match(errors({ ...telemetry, action: { ...telemetry.action, range: 0 } })[0], /"range"/);
+  assert.match(errors({ count: 4, name: 'x', type: 'upgrade', text: '', of: 'nothing' })[0], /"of"/);
+  assert.match(errors({ count: 2, name: 'x', type: 'triggered', text: '', effects: [] })[0], /passive/);
 });
